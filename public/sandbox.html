@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net; worker-src blob:">
+<script id="worker" type="text/plain">
+const BASE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/', MAX = 10000;
+const out = { stdout: '', stderr: '' };
+const send = self.postMessage.bind(self);
+let python;
+function sink(key) {
+  const decoder = new TextDecoder();
+  return { write(bytes) {
+    out[key] += decoder.decode(bytes, { stream: true });
+    if (out[key].length > MAX) { out[key] = out[key].slice(0, MAX); send({ type: 'done', status: 'Output limit reached', ...out }); close(); }
+    return bytes.length;
+  } };
+}
+try {
+  importScripts(BASE + 'pyodide.js');
+  python = loadPyodide({ indexURL: BASE });
+  python.then(() => send({ type: 'ready' }), e => send({ type: 'fail', error: String(e) }));
+} catch (e) { send({ type: 'fail', error: String(e) }); }
+onmessage = async ({ data }) => {
+  const py = await python;
+  py.setStdout(sink('stdout')); py.setStderr(sink('stderr')); py.setStdin({ error: true });
+  let status = 'Finished';
+  try {
+    await py.runPythonAsync(data.code, { globals: py.toPy({ __name__: '__main__' }) });
+  } catch (e) { status = 'Error';
+    const i = e.message.indexOf('  File "<exec>"');   // hide Pyodide's internal frames
+    const text = i > 0 ? 'Traceback (most recent call last):\n' + e.message.slice(i) : e.message;
+    out.stderr = (out.stderr + text).slice(-MAX);
+  }
+  try { py.runPython('import sys; sys.stdout.flush(); sys.stderr.flush()'); } catch {}
+  send({ type: 'done', status, ...out });
+};
+</script>
+<script>
+// This page runs in a sandboxed iframe (opaque origin): no access to the app's page, cookies or storage.
+if (self.origin !== 'null') throw new Error('Open this only in a sandboxed frame.');
+const worker = new Worker(URL.createObjectURL(new Blob([document.getElementById('worker').textContent])));
+worker.onmessage = e => parent.postMessage(e.data, '*');
+worker.onerror = () => parent.postMessage({ type: 'fail' }, '*');
+onmessage = e => { if (e.source === parent) worker.postMessage(e.data); };
+</script>
