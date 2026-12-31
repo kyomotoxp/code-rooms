@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://code-rooms-kyomotoxp.vercel.app">Open Code Rooms</a>
+  <a href="https://vsquads.vercel.app">Open Code Rooms</a>
   ·
   <a href="#getting-started">Getting started</a>
   ·
