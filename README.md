@@ -30,6 +30,7 @@ Code Rooms is a browser-based collaborative coding workspace. A room can host up
 ## Features
 
 - **Shared rooms** — create a room and invite others with a link.
+- **Room readiness screen** — load room and editor state before entry, with a guide character and rotating tips.
 - **Four-member limit** — each room has up to four coder slots.
 - **Public and private rooms** — optionally protect a room with a passcode.
 - **Collaborative workspace** — view member panes and arrange them in grid, split, or focus layouts.
@@ -38,7 +39,8 @@ Code Rooms is a browser-based collaborative coding workspace. A room can host up
 - **Output sharing** — publish the latest run result to the room.
 - **Room controls** — room leaders and admins have moderation controls.
 - **Admin panel** — manage room lifespan and room moderation.
-- **Themes** — choose from seven interface themes.
+- **Themes** — choose from twelve interface themes in a compact palette picker.
+- **Chaos mode** — room leaders start Mild roulette (60s) or Wild roulette (30s plus join/save/run events); everyone votes for the next palette, and personal themes return when chaos stops.
 - **Abuse protections** — rate limits are stored in PostgreSQL and room creation/joining is protected by Cloudflare Turnstile.
 
 ## Tech stack
@@ -59,11 +61,16 @@ Code Rooms is a browser-based collaborative coding workspace. A room can host up
 ```text
 code-rooms/
 ├── public/
-│   ├── index.html       # Main application page
-│   ├── app.js           # Rooms, members, workspace and admin UI
-│   ├── runner.js        # Shared Python editor and run coordination
+│   ├── index.html       # Landing page, room discovery and create/join flow
+│   ├── room.html        # Room workspace and shared Python editor
+│   ├── app.js           # Shared room, lobby, theme and admin UI logic
+│   ├── runner.js        # Shared Python editor and run coordination (room page only)
 │   ├── sandbox.html     # Isolated browser-side Python runtime
-│   └── style.css        # Application styles and themes
+│   ├── chaos-warning.png # Character art shown before Chaos Mode activates
+│   ├── chaos-active.png # Character art shown when Chaos Mode activates
+│   └── style.css        # Shared application styles and themes
+├── tests/
+│   └── test_chaos.py    # Chaos Mode behavior tests
 ├── main.py              # FastAPI application and API routes
 ├── runner.py            # Shared code and result API
 ├── migrate.sql          # Database schema / migration SQL
@@ -119,9 +126,9 @@ Never commit your real `.env` file or share database passwords, admin passwords,
 
 ### 5. Prepare the database
 
-Create a Neon PostgreSQL database and apply the SQL in `migrate.sql` to a **new, empty project database**.
+Create a Neon PostgreSQL database and apply the SQL in `migrate.sql`. For an existing Code Rooms database, back it up and rerun the idempotent migration to add the Chaos Mode columns and vote table.
 
-> If the database already has the Code Rooms tables, do not run the migration again unnecessarily. Back up existing data before making schema changes.
+> The migration is designed to be safe to rerun. Back up existing data before applying schema updates.
 
 ### 6. Start the development server
 
@@ -160,6 +167,7 @@ The database must be provisioned separately in Neon. Keep all credentials in Ver
 - Each visitor's device supplies the CPU and memory for Python execution.
 - Python `input()` is not supported by the current browser runner.
 - Shared room updates are synchronized by periodic browser requests; this is not a WebSocket-based system.
+- Edit the `loadingMessages` list in `public/app.js` to customize the tips shown while a room loads.
 - Run output is a client-published result and should not be treated as independently verified execution evidence.
 
 ## Security

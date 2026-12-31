@@ -1,4 +1,6 @@
 import hashlib, hmac, json, os, secrets, time, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
+from typing import Literal
 import psycopg
 from psycopg.rows import dict_row
 from dotenv import load_dotenv
@@ -74,6 +76,18 @@ def get_member(c, room, sid):
     return c.execute("SELECT * FROM members WHERE room_id=%s AND session_hash=%s",
                      (room["id"], sha(sid))).fetchone()
 
+def touch(c, room, sid):   # heartbeat: open rooms poll every few seconds
+    c.execute("""UPDATE members SET seen_at=now() WHERE room_id=%s AND session_hash=%s
+        AND seen_at < now() - interval '30 seconds'""", (room["id"], sha(sid)))
+
+def drop_idle(c, room_id=None):   # frees slots left by closed tabs
+    scope, args = ("AND room_id=%s", (room_id,)) if room_id else ("", ())
+    gone = c.execute("DELETE FROM members WHERE seen_at < now() - interval '5 minutes' " + scope, args)
+    if gone.rowcount:
+        c.execute("""UPDATE members SET role='leader' WHERE id IN (SELECT DISTINCT ON (room_id) id
+            FROM members m WHERE NOT EXISTS (SELECT 1 FROM members l WHERE l.room_id=m.room_id AND l.role='leader')
+            ORDER BY room_id, joined_at)""")
+
 def add_member(c, room, sid, nickname, role):
     used = {r["slot"] for r in c.execute("SELECT slot FROM members WHERE room_id=%s", (room["id"],))}
     free = [s for s in (1, 2, 3, 4) if s not in used]
@@ -98,11 +112,56 @@ class Action(BaseModel):
     action: str
     slot: int = 0
 
+class ChaosAction(BaseModel):
+    action: Literal["start", "stop", "level", "vote"]
+    level: Literal["mild", "wild"] | None = None
+    theme: str | None = Field(default=None, max_length=24)
+
 class Admin(BaseModel):
     password: str = Field(max_length=200)
 
 class Life(BaseModel):
     minutes: int = Field(ge=10, le=10080)
+
+CHAOS_THEMES = (
+    "neon", "dusk", "forest", "petal", "sage", "linen", "crimson",
+    "harvest", "rosewood", "coastal", "amethyst", "chaos",
+)
+
+def chaos_interval(level):
+    return 60 if level == "mild" else 30
+
+def chaos_options(current):
+    choices = [theme for theme in CHAOS_THEMES if theme != current]
+    return secrets.SystemRandom().sample(choices, min(3, len(choices)))
+
+def advance_chaos(c, room, now, event=False):
+    options = [theme for theme in (room["chaos_options"] or []) if theme in CHAOS_THEMES]
+    if not options:
+        options = chaos_options(room["chaos_theme"])
+    rows = c.execute("""SELECT theme, count(*) AS votes FROM chaos_votes
+        WHERE room_id=%s AND theme=ANY(%s) GROUP BY theme""", (room["id"], options)).fetchall()
+    counts = {row["theme"]: row["votes"] for row in rows}
+    highest = max(counts.values(), default=0)
+    leaders = [theme for theme in options if counts.get(theme, 0) == highest]
+    selected = secrets.choice(leaders)
+    locked = highest > 0
+    next_options = [] if locked else chaos_options(selected)
+    c.execute("""UPDATE rooms SET chaos_theme=%s, chaos_options=%s, chaos_next_at=%s,
+        chaos_event_at=%s WHERE id=%s""",
+        (selected, next_options, None if locked else now + timedelta(seconds=chaos_interval(room["chaos_level"])),
+         now if event else room["chaos_event_at"], room["id"]))
+    c.execute("DELETE FROM chaos_votes WHERE room_id=%s", (room["id"],))
+
+def chaos_event(c, room_id):
+    room = c.execute("SELECT * FROM rooms WHERE id=%s FOR UPDATE", (room_id,)).fetchone()
+    if (not room or "chaos_enabled" not in room or not room["chaos_enabled"]
+            or room["chaos_level"] != "wild" or not room["chaos_next_at"]):
+        return
+    now = datetime.now(timezone.utc)
+    if room["chaos_event_at"] and now - room["chaos_event_at"] < timedelta(seconds=5):
+        return
+    advance_chaos(c, room, now, event=True)
 
 @app.get("/api/config")
 def config(request: Request):
@@ -112,6 +171,7 @@ def config(request: Request):
 def rooms(request: Request):
     with db() as c:
         c.execute("DELETE FROM rooms WHERE expires_at <= now()")   # no background task on Vercel
+        drop_idle(c)
         return c.execute("""SELECT r.code, r.name, r.is_private, count(m.id) AS people
             FROM rooms r LEFT JOIN members m ON m.room_id=r.id
             WHERE r.expires_at > now() AND (NOT r.is_private OR %s)
@@ -122,7 +182,7 @@ def create(body: Create, request: Request):
     limit(request, "create", 3)
     human(body.captcha)
     code = secrets.token_urlsafe(9)
-    hashed = pass_hash(body.passcode, code) if body.private and body.passcode else None
+    hashed = pass_hash(body.passcode, code) if body.passcode else None
     with db() as c:
         room = c.execute("""INSERT INTO rooms (code,name,is_private,passcode_hash,expires_at)
             SELECT %s,%s,%s,%s, now() + make_interval(mins => room_lifespan_minutes) FROM app_settings
@@ -137,6 +197,8 @@ def join(code: str, body: Join, request: Request):
     sid = request.state.sid
     with db() as c:
         room = get_room(c, code, lock=True)
+        touch(c, room, sid)
+        drop_idle(c, room["id"])
         if get_member(c, room, sid):
             return {"code": code}
         if c.execute("SELECT 1 FROM bans WHERE room_id=%s AND session_hash=%s", (room["id"], sha(sid))).fetchone():
@@ -145,6 +207,7 @@ def join(code: str, body: Join, request: Request):
             raise HTTPException(403, "Wrong passcode.")
         empty = not c.execute("SELECT 1 FROM members WHERE room_id=%s", (room["id"],)).fetchone()
         add_member(c, room, sid, body.nickname, "leader" if empty else "user")
+        chaos_event(c, room["id"])
     return {"code": code}
 
 @app.get("/api/rooms/{code}")
@@ -154,21 +217,110 @@ def state(code: str, request: Request):
         room = get_room(c, code)
         me = get_member(c, room, request.state.sid)
         if not me and not admin:
-            raise HTTPException(403, "Join this room first.")
+            return {"joinRequired": True}
+        now = datetime.now(timezone.utc)
+        chaos_available = "chaos_enabled" in room
+        if chaos_available and room["chaos_enabled"] and room["chaos_next_at"] and room["chaos_next_at"] <= now:
+            room = c.execute("SELECT * FROM rooms WHERE id=%s FOR UPDATE", (room["id"],)).fetchone()
+            if not room:
+                raise HTTPException(404, "This room has expired or does not exist.")
+            if room["chaos_enabled"] and room["chaos_next_at"] and room["chaos_next_at"] <= now:
+                advance_chaos(c, room, now)
+                room = c.execute("SELECT * FROM rooms WHERE id=%s", (room["id"],)).fetchone()
+        touch(c, room, request.state.sid)
+        drop_idle(c, room["id"])
+        me = get_member(c, room, request.state.sid)
+        if not me and not admin:
+            return {"joinRequired": True}
         members = c.execute("""SELECT slot,nickname,role,can_save,content,id::text AS id
             FROM members WHERE room_id=%s ORDER BY slot""", (room["id"],)).fetchall()
+        if chaos_available:
+            vote_rows = c.execute("""SELECT member_id::text AS member_id, theme FROM chaos_votes
+                WHERE room_id=%s""", (room["id"],)).fetchall() if room["chaos_enabled"] else []
+            vote_counts = {theme: 0 for theme in room["chaos_options"]}
+            my_vote = None
+            for vote in vote_rows:
+                if vote["theme"] in vote_counts:
+                    vote_counts[vote["theme"]] += 1
+                    if me and vote["member_id"] == str(me["id"]):
+                        my_vote = vote["theme"]
+            chaos = {
+                "available": True, "enabled": room["chaos_enabled"], "level": room["chaos_level"],
+                "theme": room["chaos_theme"], "nextAt": room["chaos_next_at"],
+                "locked": bool(room["chaos_enabled"] and room["chaos_next_at"] is None),
+                "options": room["chaos_options"], "votes": vote_counts,
+                "myVote": my_vote, "activation": room["chaos_activation"],
+                "canControl": bool(me and me["role"] == "leader"),
+            }
+        else:
+            chaos = {
+                "available": False, "enabled": False, "level": "mild", "theme": "neon",
+                "nextAt": None, "locked": False, "options": [], "votes": {}, "myVote": None,
+                "activation": 0, "canControl": False,
+            }
     return {"name": room["name"], "pinned": room["pinned_slot"], "expires": room["expires_at"],
             "me": me and me["slot"], "leader": bool(me and me["role"] == "leader"),
-            "admin": admin, "members": members}
+            "admin": admin, "members": members, "chaos": chaos}
 
 @app.post("/api/rooms/{code}/save")
 def save(code: str, body: Save, request: Request):
     with db() as c:
-        me = get_member(c, get_room(c, code), request.state.sid)
+        room = get_room(c, code, lock=True)
+        me = get_member(c, room, request.state.sid)
         if not me or not me["can_save"]:
             raise HTTPException(403, "Saving is turned off for you.")
         c.execute("UPDATE members SET content=%s, saved_at=now() WHERE id=%s", (body.content, me["id"]))
+        chaos_event(c, room["id"])
     return {}
+
+@app.post("/api/rooms/{code}/chaos")
+def chaos_action(code: str, body: ChaosAction, request: Request):
+    with db() as c:
+        room = get_room(c, code, lock=True)
+        me = get_member(c, room, request.state.sid)
+        if not me:
+            raise HTTPException(403, "Join this room first.")
+        if "chaos_enabled" not in room:
+            raise HTTPException(503, "Apply the latest database migration to enable Chaos Mode.")
+        if body.action == "vote":
+            if not room["chaos_enabled"]:
+                raise HTTPException(409, "Chaos mode is not active.")
+            if room["chaos_next_at"] is None:
+                raise HTTPException(409, "The winning palette is locked until Chaos Mode is stopped.")
+            now = datetime.now(timezone.utc)
+            if room["chaos_next_at"] and room["chaos_next_at"] <= now:
+                advance_chaos(c, room, now)
+                room = c.execute("SELECT * FROM rooms WHERE id=%s", (room["id"],)).fetchone()
+            if room["chaos_next_at"] is None:
+                raise HTTPException(409, "The winning palette is locked until Chaos Mode is stopped.")
+            if body.theme not in room["chaos_options"]:
+                raise HTTPException(409, "That palette is no longer in this vote.")
+            c.execute("""INSERT INTO chaos_votes (room_id, member_id, theme) VALUES (%s,%s,%s)
+                ON CONFLICT (room_id, member_id) DO UPDATE SET theme=EXCLUDED.theme""",
+                (room["id"], me["id"], body.theme))
+            return {"ok": True}
+        if me["role"] != "leader":
+            raise HTTPException(403, "Only the room leader can control Chaos Mode.")
+        now = datetime.now(timezone.utc)
+        if body.action == "start":
+            if not room["chaos_enabled"]:
+                level = body.level or "mild"
+                c.execute("""UPDATE rooms SET chaos_enabled=true, chaos_level=%s, chaos_theme='chaos',
+                    chaos_options=%s, chaos_next_at=%s, chaos_event_at=NULL,
+                    chaos_activation=chaos_activation+1 WHERE id=%s""",
+                    (level, chaos_options("chaos"), now + timedelta(seconds=chaos_interval(level)), room["id"]))
+                c.execute("DELETE FROM chaos_votes WHERE room_id=%s", (room["id"],))
+        elif body.action == "stop":
+            c.execute("""UPDATE rooms SET chaos_enabled=false, chaos_next_at=NULL,
+                chaos_options=ARRAY[]::text[], chaos_event_at=NULL WHERE id=%s""", (room["id"],))
+            c.execute("DELETE FROM chaos_votes WHERE room_id=%s", (room["id"],))
+        elif body.action == "level":
+            level = body.level or "mild"
+            c.execute("""UPDATE rooms SET chaos_level=%s,
+                chaos_next_at=CASE WHEN chaos_enabled AND chaos_next_at IS NOT NULL THEN %s ELSE chaos_next_at END
+                WHERE id=%s""",
+                (level, now + timedelta(seconds=chaos_interval(level)), room["id"]))
+    return {"ok": True}
 
 @app.post("/api/rooms/{code}/action")
 def action(code: str, body: Action, request: Request):
@@ -222,7 +374,7 @@ def set_life(body: Life, request: Request):
         c.execute("UPDATE app_settings SET room_lifespan_minutes=%s", (body.minutes,))
     return {}
 
-app.include_router(make_router(db, get_room, get_member, limit))
+app.include_router(make_router(db, get_room, get_member, limit, on_run=chaos_event))
 
 if ON_VERCEL:   # fallback in case "/" is not served from public/
     @app.get("/")

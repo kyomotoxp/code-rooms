@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" data-theme="neon">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Rooms</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Fira+Code&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="style.css?v=17">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" defer></script>
+<script src="app.js?v=21" defer></script>
+<script src="runner.js?v=4" defer></script>
+</head>
+<body data-page="room">
+<header class="topbar">
+  <a class="brand" href="/index.html" aria-label="Code Rooms home"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Code Rooms</span></a>
+  <div class="topbar-actions">
+    <div class="theme-control">
+      <span id="themeLabel" class="theme-label">Theme</span>
+      <select id="theme" aria-hidden="true" tabindex="-1" hidden>
+        <option value="neon">Neon</option><option value="dusk">Dusk</option><option value="forest">Forest</option>
+        <option value="petal">Petal Mist</option><option value="sage">Sage Bloom</option>
+        <option value="linen">Lavender Linen</option><option value="crimson">Crimson Rose</option>
+        <option value="harvest">Harvest Gold</option><option value="rosewood">Rosewood</option>
+        <option value="coastal">Coastal Sky</option>        <option value="amethyst">Amethyst Haze</option><option value="chaos">Chaos</option>
+      </select>
+      <button id="themeToggle" class="quiet theme-toggle" type="button" aria-labelledby="themeLabel themeCurrent" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu">
+        <span id="themeCurrent">Neon</span><span class="theme-chevron" aria-hidden="true"></span>
+      </button>
+      <div id="themeMenu" class="theme-menu" role="menu" aria-label="Choose a theme" aria-hidden="true" hidden>
+        <div class="theme-menu-heading" role="presentation">Pick a palette <span>12 themes</span></div>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="true" data-theme-value="neon"><span class="theme-swatch swatch-neon"></span>Neon</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="dusk"><span class="theme-swatch swatch-dusk"></span>Dusk</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="forest"><span class="theme-swatch swatch-forest"></span>Forest</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="petal"><span class="theme-swatch swatch-petal"></span>Petal Mist</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="sage"><span class="theme-swatch swatch-sage"></span>Sage Bloom</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="linen"><span class="theme-swatch swatch-linen"></span>Lavender Linen</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="crimson"><span class="theme-swatch swatch-crimson"></span>Crimson Rose</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="harvest"><span class="theme-swatch swatch-harvest"></span>Harvest Gold</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="rosewood"><span class="theme-swatch swatch-rosewood"></span>Rosewood</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="coastal"><span class="theme-swatch swatch-coastal"></span>Coastal Sky</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="amethyst"><span class="theme-swatch swatch-amethyst"></span>Amethyst Haze</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="chaos"><span class="theme-swatch swatch-chaos"></span>Chaos</button>
+      </div>
+    </div>
+    <button id="adminBtn" class="quiet" type="button">Admin</button>
+  </div>
+</header>
+<p id="msg" role="status" aria-live="polite"></p>
+
+<main id="room">
+  <div class="bar">
+    <h1 id="roomName" tabindex="-1"></h1>
+    <div id="connection" class="connection connected" role="status" aria-live="polite"><span class="status-dot"></span><span id="connectionText">Connected</span></div>
+    <time id="timer"></time>
+    <button id="copy" class="quiet">Copy invite link</button>
+    <button id="leave" class="quiet">Leave room</button>
+    <button id="remove" class="quiet" hidden>Delete room</button>
+  </div>
+  <details id="chaosPanel" class="chaos-panel">
+    <summary class="chaos-summary" aria-controls="chaosDetails">
+      <span class="chaos-summary-copy">
+        <strong id="chaosTitle">Chaos mode</strong>
+        <span id="chaosStatus" role="status" aria-live="polite">Waiting for room settings…</span>
+      </span>
+      <span class="chaos-summary-meta">
+        <span id="chaosBadge" class="chaos-badge">OFF</span>
+        <span class="chaos-chevron" aria-hidden="true"></span>
+      </span>
+    </summary>
+    <div id="chaosDetails" class="chaos-panel-content">
+      <div id="chaosControls" class="chaos-controls" hidden>
+        <label for="chaosLevel">Intensity
+          <select id="chaosLevel">
+            <option value="mild">Mild · every 60 seconds</option>
+            <option value="wild">Wild · every 30 seconds + events</option>
+          </select>
+        </label>
+        <button id="chaosToggle" class="chaos-action" type="button">Start chaos</button>
+      </div>
+      <p id="chaosCountdown" class="chaos-countdown" hidden></p>
+      <div id="chaosVoting" class="chaos-voting" hidden>
+        <div class="chaos-voting-heading">
+          <strong id="chaosVoteTitle">Vote the next vibe</strong>
+          <span id="chaosVoteHint">Most votes win and lock in; ties break randomly. No votes means roulette continues.</span>
+        </div>
+        <div id="chaosChoices" class="chaos-choices"></div>
+      </div>
+    </div>
+  </details>
+  <div id="chaosReveal" class="chaos-reveal" hidden>
+    <span class="chaos-reveal-mark" aria-hidden="true"></span>
+    <span class="chaos-reveal-copy">
+      <span id="chaosRevealLabel" class="chaos-reveal-label">THEME ROULETTE</span>
+      <strong id="chaosRevealName" aria-hidden="true"></strong>
+    </span>
+    <span id="chaosRevealSwatch" class="theme-swatch"></span>
+    <span id="chaosRevealAnnouncement" class="visually-hidden" aria-live="polite"></span>
+  </div>
+  <section class="capacity-panel" aria-label="Room capacity">
+    <div class="capacity-heading"><strong>Room members</strong><span id="capacityCount">0 of 4</span></div>
+    <div id="capacityGrid" class="capacity-grid"></div>
+  </section>
+  <div class="workspace-toolbar">
+    <div class="workspace-caption"><span class="eyebrow">Workspace</span><span id="memberSummary">Waiting for coders</span></div>
+    <div id="layoutModes" class="layout-modes" role="group" aria-label="Workspace layout">
+      <button type="button" data-layout="grid" aria-pressed="true">Grid</button>
+      <button type="button" data-layout="split" aria-pressed="false">Split</button>
+      <button type="button" data-layout="focus" aria-pressed="false">Focus</button>
+    </div>
+  </div>
+  <div id="mobileNav" class="mobile-nav" role="group" aria-label="Navigate between members">
+    <button id="mobilePrev" class="quiet" type="button" aria-label="Previous coder">←</button>
+    <span id="mobilePaneLabel" aria-live="polite">Coder 1 of 4</span>
+    <button id="mobileNext" class="quiet" type="button" aria-label="Next coder">→</button>
+  </div>
+  <div id="hidden"></div>
+  <div id="grid" data-layout="grid"></div>
+  <button id="layoutReset" class="quiet" type="button" hidden>Show all screens</button>
+  <section id="py" aria-labelledby="pyTitle">
+    <div class="tools"><h2 id="pyTitle">Shared Python</h2>
+      <button id="pyRun" type="button" disabled>Run</button>
+      <button id="pyStop" type="button" class="quiet" disabled>Stop</button>
+      <button id="pyClear" type="button" class="quiet">Clear</button>
+      <button id="pyCopy" type="button" class="quiet">Copy code</button>
+      <button id="pyReset" type="button" class="quiet">Reset</button></div>
+    <div id="pyConflict" class="tools" hidden>Someone else edited at the same time.
+      <button id="pyTheirs" type="button" class="quiet">Load theirs</button>
+      <button id="pyMine" type="button" class="quiet">Keep mine</button></div>
+    <p>Code runs on your own device. Read shared code before you run it.</p>
+    <div id="pyEditor"></div>
+    <p id="pyStatus" role="status"></p>
+    <section class="results-panel" aria-label="Python run results">
+      <div class="results-heading">
+        <strong>Run results</strong>
+        <span id="pyResultMeta">No run yet</span>
+      </div>
+      <div class="result-tabs" role="tablist" aria-label="Run output">
+        <button type="button" id="outputTab" role="tab" aria-selected="true" aria-controls="pyOut">Output</button>
+        <button type="button" id="errorTab" role="tab" aria-selected="false" aria-controls="pyErr">Errors</button>
+      </div>
+      <pre id="pyOut" role="tabpanel" aria-labelledby="outputTab" aria-label="Output"></pre>
+      <pre id="pyErr" role="tabpanel" aria-labelledby="errorTab" aria-label="Errors" hidden></pre>
+    </section>
+  </section>
+</main>
+<div id="chaosActivation" class="chaos-activation" role="dialog" aria-modal="true" aria-labelledby="chaosOverlayTitle" tabindex="-1" hidden>
+  <div class="chaos-activation-card">
+    <span id="chaosPhase" class="chaos-phase">INCOMING CHAOS</span>
+    <img id="chaosCharacter" src="chaos-warning.png" alt="" fetchpriority="high">
+    <h2 id="chaosOverlayTitle">Wait—what is happening?</h2>
+    <p id="chaosOverlayCopy">The room is about to get unpredictable.</p>
+  </div>
+</div>
+<section id="roomLoading" class="room-loading" role="status" aria-labelledby="loadingTitle" aria-live="polite" aria-busy="true" hidden>
+  <div class="loading-card">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <h1 id="loadingTitle" tabindex="-1">Getting your room ready</h1>
+    <p id="loadingStatus">Loading room details and members…</p>
+    <button id="loadingRetry" type="button" hidden>Try loading again</button>
+  </div>
+  <div class="guide-bubble" aria-live="polite">
+    <span class="guide-bubble-label">A quick tip</span>
+    <p id="loadingTip"></p>
+  </div>
+  <img class="room-guide" src="room-guide.png" alt="" fetchpriority="high">
+</section>
+</body>
+</html>

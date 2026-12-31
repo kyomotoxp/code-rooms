@@ -5,17 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Rooms</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Fira+Code&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=17">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" defer></script>
-<script src="app.js?v=7" defer></script>
-<script src="runner.js?v=2" defer></script>
+<script src="app.js?v=21" defer></script>
 </head>
-<body>
+<body data-page="lobby">
 <header class="topbar">
-  <a class="brand" href="#" aria-label="Code Rooms home"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Code Rooms</span></a>
+  <a class="brand" href="/index.html" aria-label="Code Rooms home"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Code Rooms</span></a>
   <div class="topbar-actions">
     <div class="theme-control">
       <span id="themeLabel" class="theme-label">Theme</span>
@@ -23,11 +19,14 @@
         <option value="neon">Neon</option><option value="dusk">Dusk</option><option value="forest">Forest</option>
         <option value="petal">Petal Mist</option><option value="sage">Sage Bloom</option>
         <option value="linen">Lavender Linen</option><option value="crimson">Crimson Rose</option>
+        <option value="harvest">Harvest Gold</option><option value="rosewood">Rosewood</option>
+        <option value="coastal">Coastal Sky</option>        <option value="amethyst">Amethyst Haze</option><option value="chaos">Chaos</option>
       </select>
       <button id="themeToggle" class="quiet theme-toggle" type="button" aria-labelledby="themeLabel themeCurrent" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu">
         <span id="themeCurrent">Neon</span><span class="theme-chevron" aria-hidden="true"></span>
       </button>
       <div id="themeMenu" class="theme-menu" role="menu" aria-label="Choose a theme" aria-hidden="true" hidden>
+        <div class="theme-menu-heading" role="presentation">Pick a palette <span>12 themes</span></div>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="true" data-theme-value="neon"><span class="theme-swatch swatch-neon"></span>Neon</button>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="dusk"><span class="theme-swatch swatch-dusk"></span>Dusk</button>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="forest"><span class="theme-swatch swatch-forest"></span>Forest</button>
@@ -35,18 +34,32 @@
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="sage"><span class="theme-swatch swatch-sage"></span>Sage Bloom</button>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="linen"><span class="theme-swatch swatch-linen"></span>Lavender Linen</button>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="crimson"><span class="theme-swatch swatch-crimson"></span>Crimson Rose</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="harvest"><span class="theme-swatch swatch-harvest"></span>Harvest Gold</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="rosewood"><span class="theme-swatch swatch-rosewood"></span>Rosewood</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="coastal"><span class="theme-swatch swatch-coastal"></span>Coastal Sky</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="amethyst"><span class="theme-swatch swatch-amethyst"></span>Amethyst Haze</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="chaos"><span class="theme-swatch swatch-chaos"></span>Chaos</button>
       </div>
     </div>
     <button id="adminBtn" class="quiet" type="button">Admin</button>
   </div>
 </header>
-<p id="msg" role="status"></p>
+<p id="msg" role="status" aria-live="polite"></p>
 
 <main id="lobby">
   <section class="hero">
-    <p class="eyebrow">Collaborative workspace</p>
-    <h1>Four coders. <span>One room.</span></h1>
-    <p class="hero-copy">Create a space, invite your team, and build together in real time.</p>
+    <div class="hero-content">
+      <p class="eyebrow">Collaborative workspace</p>
+      <h1>Four coders. <span>One room.</span></h1>
+      <p class="hero-copy">Create a space, invite your team, and build together in real time.</p>
+    </div>
+    <div class="hero-art">
+      <img class="hero-guide" src="welcome-guide.png" alt="A friendly guide welcoming you to Code Rooms." fetchpriority="high">
+      <div class="welcome-bubble">
+        <span>Hey, welcome!</span>
+        <p>Your room is ready for ideas, teamwork, and a little Python magic.</p>
+      </div>
+    </div>
   </section>
   <div class="lobby-grid">
     <section class="panel entry-panel" aria-labelledby="entryTitle">
@@ -66,14 +79,14 @@
         <section class="setup-step" data-step="1" aria-labelledby="stepOneTitle">
           <h3 id="stepOneTitle" tabindex="-1">What should we call you?</h3>
           <p class="step-hint">Your name will appear beside your shared screen.</p>
-          <label>Nickname <input name="nickname" maxlength="24" placeholder="How others will see you" required autocomplete="nickname"></label>
+          <label>Nickname <input name="nickname" maxlength="24" placeholder="How others will see you" required autocomplete="nickname" aria-describedby="nicknameHint"><small id="nicknameHint" class="field-hint">Use 1-24 characters.</small></label>
           <button id="setupNext" type="button">Continue</button>
         </section>
         <section class="setup-step" data-step="2" aria-labelledby="stepTwoTitle" hidden>
           <h3 id="stepTwoTitle" tabindex="-1">Choose your room</h3>
           <p id="setupRoomHint" class="step-hint">Create a room, or choose one from the open rooms list.</p>
-          <label id="roomNameField">Room name <input name="name" maxlength="40" placeholder="Give your room a name"></label>
-          <label>Passcode <input name="passcode" type="password" maxlength="64" placeholder="Optional" autocomplete="current-password"></label>
+          <label id="roomNameField">Room name <input name="name" maxlength="40" placeholder="Give your room a name" aria-describedby="roomNameHint"><small id="roomNameHint" class="field-hint">Use 1-40 characters.</small></label>
+          <label>Passcode <input name="passcode" type="password" maxlength="64" placeholder="Optional" autocomplete="current-password" aria-describedby="passcodeHint"><small id="passcodeHint" class="field-hint">Optional. Use 64 characters or fewer.</small></label>
           <label class="check"><input name="private" type="checkbox"> <span><strong>Private room</strong><small>Hidden from the open-room list</small></span></label>
           <div class="step-actions">
             <button class="quiet setup-back" data-back-step="1" type="button">Back</button>
@@ -83,7 +96,10 @@
         <section class="setup-step" data-step="3" aria-labelledby="stepThreeTitle" hidden>
           <h3 id="stepThreeTitle" tabindex="-1">Ready to join?</h3>
           <p id="setupSummary" class="step-hint">Confirm the details below to open your room.</p>
-          <div id="captcha"></div>
+          <div class="captcha-wrap" aria-label="Security verification">
+            <span class="captcha-label">Security check</span>
+            <div id="captcha"></div>
+          </div>
           <div class="step-actions">
             <button class="quiet setup-back" data-back-step="2" type="button">Back</button>
             <button id="go" type="submit">Create room</button>
@@ -105,63 +121,10 @@
     <h2>Admin panel</h2>
     <form id="life"><label>Lifespan for new rooms (minutes) <input name="minutes" type="number" min="10" max="10080" value="240"></label><button>Save lifespan</button></form>
   </section>
-</main>
-
-<main id="room" hidden>
-  <div class="bar">
-    <h1 id="roomName"></h1>
-    <div id="connection" class="connection connected" role="status" aria-live="polite"><span class="status-dot"></span><span id="connectionText">Connected</span></div>
-    <time id="timer"></time>
-    <button id="copy" class="quiet">Copy invite link</button>
-    <button id="leave" class="quiet">Leave room</button>
-    <button id="remove" class="quiet" hidden>Delete room</button>
-  </div>
-  <section class="capacity-panel" aria-label="Room capacity">
-    <div class="capacity-heading"><strong>Room members</strong><span id="capacityCount">0 of 4</span></div>
-    <div id="capacityGrid" class="capacity-grid"></div>
-  </section>
-  <div class="workspace-toolbar">
-    <div class="workspace-caption"><span class="eyebrow">Workspace</span><span id="memberSummary">Waiting for coders</span></div>
-    <div id="layoutModes" class="layout-modes" role="group" aria-label="Workspace layout">
-      <button type="button" data-layout="grid" aria-pressed="true">Grid</button>
-      <button type="button" data-layout="split" aria-pressed="false">Split</button>
-      <button type="button" data-layout="focus" aria-pressed="false">Focus</button>
-    </div>
-  </div>
-  <div id="mobileNav" class="mobile-nav" role="group" aria-label="Navigate between members">
-    <button id="mobilePrev" class="quiet" type="button" aria-label="Previous coder">←</button>
-    <span id="mobilePaneLabel" aria-live="polite">Coder 1 of 4</span>
-    <button id="mobileNext" class="quiet" type="button" aria-label="Next coder">→</button>
-  </div>
-  <div id="hidden"></div>
-  <div id="grid" data-layout="grid"></div>
-  <button id="layoutReset" class="quiet" type="button" hidden>Show all screens</button>
-  <section id="py" aria-labelledby="pyTitle">
-    <div class="tools"><h2 id="pyTitle">Shared Python</h2>
-      <button id="pyRun" type="button" disabled>Run</button>
-      <button id="pyStop" type="button" class="quiet" disabled>Stop</button>
-      <button id="pyClear" type="button" class="quiet">Clear</button>
-      <button id="pyCopy" type="button" class="quiet">Copy code</button>
-      <button id="pyReset" type="button" class="quiet">Reset</button></div>
-    <div id="pyConflict" class="tools" hidden>Someone else edited at the same time.
-      <button id="pyTheirs" type="button" class="quiet">Load theirs</button>
-      <button id="pyMine" type="button" class="quiet">Keep mine</button></div>
-    <p>Code runs on your own device. Read shared code before you run it.</p>
-    <div id="pyEditor"></div>
-    <p id="pyStatus" role="status"></p>
-    <section class="results-panel" aria-label="Python run results">
-      <div class="results-heading">
-        <strong>Run results</strong>
-        <span id="pyResultMeta">No run yet</span>
-      </div>
-      <div class="result-tabs" role="tablist" aria-label="Run output">
-        <button type="button" id="outputTab" role="tab" aria-selected="true" aria-controls="pyOut">Output</button>
-        <button type="button" id="errorTab" role="tab" aria-selected="false" aria-controls="pyErr">Errors</button>
-      </div>
-      <pre id="pyOut" role="tabpanel" aria-labelledby="outputTab" aria-label="Output"></pre>
-      <pre id="pyErr" role="tabpanel" aria-labelledby="errorTab" aria-label="Errors" hidden></pre>
-    </section>
-  </section>
+  <footer class="site-footer">
+    <span>Made for coding together</span>
+    <a href="https://kyodev.vercel.app">Meet the developer <span aria-hidden="true">↗</span></a>
+  </footer>
 </main>
 </body>
 </html>

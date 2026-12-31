@@ -28,7 +28,11 @@
     const cursor = editor.getCursor(), scroll = editor.getScrollInfo();
     editor.setValue(text); editor.setCursor(cursor); editor.scrollTo(scroll.left, scroll.top);
   }
-  function conflict(on) { S.conflict = on; $('#pyConflict').hidden = !on; }
+  function conflict(on) {
+    S.conflict = on;
+    $('#pyConflict').hidden = !on;
+    if (on) say('The shared code changed while you were editing. Choose which version to keep.', 'error');
+  }
   async function send(path) {
     const state = S, text = editor.getValue();
     state.busy = true;
@@ -88,6 +92,7 @@
       seconds: j.started ? Math.round((performance.now() - j.started) / 10) / 100 : 0 };
     kill();   // a fresh interpreter for every run
     buttons(); show(r, 'you');
+    say(status === 'Finished' ? 'Python run finished.' : `Python run: ${status}.`, status === 'Finished' ? 'success' : 'error');
     if (j.room !== S.room) return;
     boot();
     await api(`/rooms/${j.room}/runner/result`, r);
@@ -117,6 +122,11 @@
     if ('result' in d && !job) { show(d.result, d.by); S.runId = d.runId; }
     buttons();
   }
+  window.prepareRunner = async room => {
+    if (S.room !== room) reset(room);
+    editor.refresh();
+    await sync();
+  };
   async function loop() {
     if (document.hidden) { /* save server requests */ } else if (code && !$('#room').hidden) {
       if (S.room !== code) { reset(code); editor.refresh(); }

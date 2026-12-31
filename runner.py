@@ -18,11 +18,11 @@ class Result(BaseModel):
 def clean(s):
     return s.replace("\x00", "")   # Postgres cannot store NUL
 
-def make_router(db, get_room, get_member, limit):
+def make_router(db, get_room, get_member, limit, on_run=None):
     router = APIRouter(prefix="/api/rooms/{room_code}/runner")
 
-    def access(c, room_code, request, write=False):
-        room = get_room(c, room_code)   # same expiry and membership checks as the rest of the app
+    def access(c, room_code, request, write=False, lock=False):
+        room = get_room(c, room_code, lock=lock)   # same expiry and membership checks as the rest of the app
         me = get_member(c, room, request.state.sid)
         if not me and not request.state.admin:
             raise HTTPException(403, "Join this room first.")
@@ -60,9 +60,11 @@ def make_router(db, get_room, get_member, limit):
         limit(request, "result", 20)
         data = body.model_dump() | {"stdout": clean(body.stdout), "stderr": clean(body.stderr)}
         with db() as c:
-            rid, me, _ = access(c, room_code, request, write=True)
+            rid, me, _ = access(c, room_code, request, write=True, lock=bool(on_run))
             c.execute("UPDATE runner SET result=%s, ran_by=%s, run_id=run_id+1 WHERE room_id=%s",
                       (Jsonb(data), me["nickname"], rid))
+            if on_run:
+                on_run(c, rid)
         return {}
 
     return router
