@@ -1,10 +1,12 @@
 const $ = s => document.querySelector(s);
 const panes = new Map(), hiddenSlots = new Set();
 let code = '', admin = false, widget, timer, expires, last, activePaneId = null, workspaceLayout = 'grid', routeGeneration = 0;
-let loadingTimer, loadingStartedAt = 0, loadingTipIndex = -1;
+let loadingTimer, loadingStartedAt = 0, loadingTipIndex = -1, adminArrivalTimer, adminBadgeShimmerTimer;
 let chaosActive = false, lastChaosActivation = null, pendingChaosActivation = false, chaosOptionsSignature = '';
 let chaosOverlayTimer, chaosFocusReturn = null;
+let adminDashboardBusy = false;
 const roomPage = document.body.dataset.page === 'room';
+const adminPage = document.body.dataset.page === 'admin';
 const loadingMessages = [
   'A room can host up to four coders at once.',
   'Your Python code runs on your own device in the browser.',
@@ -31,11 +33,21 @@ window.addEventListener('orientationchange', updateMobileLayout);
 const unsaved = () => [...panes.values()].some(p => p.save && p.box.value !== p.saved);
 const discard = () => !unsaved() || confirm('You have unsaved changes. Leave without saving?');
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
+function shimmerAdminBadge() {
+  const badge = $('#adminBadge');
+  if (!admin || !badge || badge.hidden || !document.body.classList.contains('admin-presence')) return;
+  badge.classList.remove('is-shimmering');
+  void badge.offsetWidth;
+  badge.classList.add('is-shimmering');
+  clearTimeout(adminBadgeShimmerTimer);
+  adminBadgeShimmerTimer = setTimeout(() => badge.classList.remove('is-shimmering'), 900);
+}
 const say = (t, tone = '') => {
   const message = $('#msg');
   message.textContent = t;
   message.dataset.tone = tone;
   message.classList.toggle('show', Boolean(t));
+  if (tone === 'success') shimmerAdminBadge();
 };
 function setBusy(element, busy, busyText) {
   if (!element) return;
@@ -59,6 +71,17 @@ function fieldError(input, message) {
     say(message, 'error');
     input.focus();
   }
+}
+function syncAdminAccess() {
+  const nickname = $('#entry [name=nickname]'), access = $('#adminAccess');
+  if (!nickname || !access) return;
+  const isAdminName = nickname.value.trim().toLowerCase() === 'kyo';
+  access.hidden = !isAdminName;
+  if (!isAdminName) $('#adminPassword').value = '';
+}
+if ($('#entry [name=nickname]')) {
+  $('#entry [name=nickname]').addEventListener('input', syncAdminAccess);
+  syncAdminAccess();
 }
 function nextLoadingMessage() {
   if (loadingMessages.length < 2) return $('#loadingTip').textContent = loadingMessages[0] || '';
@@ -106,6 +129,20 @@ function showLoadingError(error) {
   $('#loadingRetry').hidden = false;
   $('#roomLoading').setAttribute('aria-busy', 'false');
   $('#loadingRetry').focus();
+}
+function showAdminArrival() {
+  const overlay = $('#adminArrival');
+  if (!overlay || !admin || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    maybeShowChaosActivation();
+    return;
+  }
+  $('#adminArrivalRoom').textContent = $('#roomName').textContent;
+  overlay.hidden = false;
+  clearTimeout(adminArrivalTimer);
+  adminArrivalTimer = setTimeout(() => {
+    overlay.hidden = true;
+    maybeShowChaosActivation();
+  }, 2100);
 }
 document.addEventListener('input', event => {
   if (event.target.matches('input')) {
@@ -303,6 +340,132 @@ function button(text, onClick) {
   b.type = 'button'; b.className = 'quiet'; b.textContent = text; b.onclick = run(onClick);
   return b;
 }
+function updateAdminCountdowns() {
+  document.querySelectorAll('[data-admin-expiry]').forEach(el => {
+    const seconds = Math.max(0, Math.ceil((Date.parse(el.dataset.adminExpiry) - Date.now()) / 1000));
+    const days = Math.floor(seconds / 86400), hours = Math.floor(seconds / 3600) % 24;
+    const minutes = Math.floor(seconds / 60) % 60;
+    el.textContent = seconds === 0 ? 'Expiring now'
+      : days ? `${days}d ${hours}h remaining`
+      : hours ? `${hours}h ${minutes}m remaining`
+      : `${minutes}m remaining`;
+  });
+}
+function createAdminRoomCard(room) {
+  const card = document.createElement('article');
+  card.className = 'admin-room-card';
+  const heading = document.createElement('div');
+  heading.className = 'admin-room-heading';
+  const titleGroup = document.createElement('div'), title = document.createElement('h4'), codeLabel = document.createElement('span');
+  title.textContent = room.name;
+  codeLabel.className = 'admin-room-code';
+  codeLabel.textContent = `Room code · ${room.code}`;
+  titleGroup.append(title, codeLabel);
+  const visibility = document.createElement('span');
+  visibility.className = `admin-visibility${room.is_private ? ' private' : ''}`;
+  visibility.textContent = room.is_private ? 'Private' : 'Public';
+  heading.append(titleGroup, visibility);
+
+  const facts = document.createElement('div');
+  facts.className = 'admin-room-facts';
+  const memberFact = document.createElement('div'), memberLabel = document.createElement('span'), memberCount = document.createElement('strong');
+  memberLabel.textContent = 'Members';
+  memberCount.textContent = `${room.member_count} / 4`;
+  memberFact.append(memberLabel, memberCount);
+  const expiryFact = document.createElement('div'), expiryLabel = document.createElement('span'), expiry = document.createElement('strong');
+  expiryLabel.textContent = 'Room expires';
+  expiry.dataset.adminExpiry = room.expires_at;
+  expiry.title = `Expires ${new Date(room.expires_at).toLocaleString()}`;
+  expiryFact.append(expiryLabel, expiry);
+  facts.append(memberFact, expiryFact);
+
+  const members = document.createElement('div');
+  members.className = 'admin-member-list';
+  if (!room.members.length) {
+    const empty = document.createElement('p');
+    empty.className = 'admin-empty-members';
+    empty.textContent = 'No members currently in this room.';
+    members.append(empty);
+  }
+  for (const member of room.members) {
+    const row = document.createElement('div'), identity = document.createElement('div'), name = document.createElement('strong'), role = document.createElement('small'), actions = document.createElement('div');
+    row.className = 'admin-member';
+    identity.className = 'admin-member-identity';
+    name.textContent = member.nickname;
+    role.textContent = `${member.role === 'leader' ? 'Room leader' : 'Member'} · slot ${member.slot}`;
+    identity.append(name, role);
+    actions.className = 'admin-member-actions';
+    const kick = button('Kick', async () => {
+      if (!confirm(`Kick ${member.nickname} from "${room.name}"? They will be able to rejoin.`)) return;
+      await api(`/rooms/${encodeURIComponent(room.code)}/action`, { action: 'kick', member_id: member.id });
+      say(`${member.nickname} was kicked from the room.`, 'success');
+      await refreshAdminDashboard();
+    });
+    const ban = button('Ban', async () => {
+      if (!confirm(`Ban ${member.nickname} from "${room.name}"? They will not be able to rejoin this room.`)) return;
+      await api(`/rooms/${encodeURIComponent(room.code)}/action`, { action: 'ban', member_id: member.id });
+      say(`${member.nickname} was banned from the room.`, 'success');
+      await refreshAdminDashboard();
+    });
+    kick.classList.add('admin-kick');
+    ban.classList.add('admin-ban');
+    actions.append(kick, ban);
+    row.append(identity, actions);
+    members.append(row);
+  }
+
+  const controls = document.createElement('div');
+  controls.className = 'admin-room-controls';
+  const extendLabel = document.createElement('label'), extendSelect = document.createElement('select');
+  extendLabel.textContent = 'Extend by';
+  extendSelect.setAttribute('aria-label', `Expiry extension for ${room.name}`);
+  for (const [minutes, text] of [[60, '1 hour'], [360, '6 hours'], [1440, '24 hours'], [10080, '7 days']]) {
+    const option = document.createElement('option');
+    option.value = String(minutes);
+    option.textContent = text;
+    extendSelect.append(option);
+  }
+  extendLabel.append(extendSelect);
+  const extend = button('Add time', async () => {
+    const minutes = Number(extendSelect.value);
+    await api(`/admin/rooms/${encodeURIComponent(room.code)}/extend`, { minutes });
+    say(`Added ${extendSelect.options[extendSelect.selectedIndex].textContent} to "${room.name}".`, 'success');
+    await refreshAdminDashboard();
+  });
+  extend.classList.add('admin-extend');
+  const open = document.createElement('a');
+  open.className = 'admin-open-room';
+  open.href = `/room.html#${encodeURIComponent(room.code)}`;
+  open.textContent = 'Open room';
+  controls.append(extendLabel, extend, open);
+  card.append(heading, facts, members, controls);
+  return card;
+}
+async function refreshAdminDashboard() {
+  if (!admin || roomPage || !$('#adminRooms') || adminDashboardBusy) return;
+  adminDashboardBusy = true;
+  const refreshButton = $('#adminRefresh');
+  setBusy(refreshButton, true, 'Refreshing…');
+  try {
+    const rooms = await api('/admin/rooms');
+    $('#adminRoomCount').textContent = String(rooms.length);
+    $('#adminMemberCount').textContent = String(rooms.reduce((total, room) => total + room.member_count, 0));
+    $('#adminPrivateCount').textContent = String(rooms.filter(room => room.is_private).length);
+    const list = $('#adminRooms');
+    if (rooms.length) {
+      list.replaceChildren(...rooms.map(createAdminRoomCard));
+      updateAdminCountdowns();
+    } else {
+      const empty = document.createElement('p');
+      empty.className = 'admin-empty';
+      empty.textContent = 'No active rooms right now.';
+      list.replaceChildren(empty);
+    }
+  } finally {
+    adminDashboardBusy = false;
+    setBusy(refreshButton, false);
+  }
+}
 const act = async (action, slot = 0) => {
   await api(`/rooms/${code}/action`, { action, slot });
   if (action === 'leave') say('You left the room.', 'success');
@@ -338,7 +501,8 @@ async function route() {
       await hideLoading(generation);
       if (generation !== routeGeneration) return;
       $('#roomName').focus();
-      maybeShowChaosActivation();
+      if (last?.admin) showAdminArrival();
+      else maybeShowChaosActivation();
       poll();
     } catch (e) {
       if (generation !== routeGeneration) return;
@@ -346,6 +510,7 @@ async function route() {
     }
     return;
   }
+  if (adminPage) return;
 
   setSetupStep(1);
   $('#roomNameField').hidden = Boolean(code);
@@ -398,6 +563,8 @@ async function refresh() {
   if (s.joinRequired) return false;
   updateConnection(true);
   last = s; expires = new Date(s.expires);
+  document.body.classList.toggle('admin-presence', Boolean(s.admin));
+  if ($('#adminBadge')) $('#adminBadge').hidden = !s.admin;
   if (s.chaos) {
     applyRoomTheme(s.chaos);
     updateChaosPanel(s.chaos);
@@ -510,9 +677,11 @@ function layout() {
   layoutPanes();
 }
 setInterval(() => {
-  if (!roomPage || !expires) return;
-  const s = Math.max(0, Math.floor((expires - Date.now()) / 1000));
-  $('#timer').textContent = `Closes in ${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m ${s % 60}s`;
+  if (roomPage && expires) {
+    const s = Math.max(0, Math.floor((expires - Date.now()) / 1000));
+    $('#timer').textContent = `Closes in ${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m ${s % 60}s`;
+  }
+  updateAdminCountdowns();
 }, 1000);
 
 if ($('#entry')) $('#entry').onsubmit = run(async e => {
@@ -580,20 +749,31 @@ if ($('#remove')) $('#remove').onclick = run(async () => {
   if (!armed) { armed = true; say('Press Delete room again to confirm.'); setTimeout(() => armed = false, 4000); return; }
   await act('delete'); panes.clear(); location.href = '/index.html';
 });
-$('#adminBtn').onclick = () => {
-  if (admin) { if (roomPage) location.href = '/index.html'; else location.hash = ''; return; }
-  const f = document.createElement('form'), i = document.createElement('input'), b = document.createElement('button');
-  i.type = 'password'; i.placeholder = 'Admin password'; i.setAttribute('aria-label', 'Admin password'); b.textContent = 'Sign in';
-  f.append(i, b); $('#msg').replaceChildren(f); i.focus();
-  f.onsubmit = run(async e => {
-    e.preventDefault();
-    await api('/admin', { password: i.value });
-    admin = true;
-    if ($('#adminPanel')) $('#adminPanel').hidden = false;
-    if (roomPage) await refresh(); else await route();
+if ($('#adminSignIn')) $('#adminSignIn').onclick = run(async () => {
+  const nickname = $('#entry [name=nickname]').value.trim();
+  const password = $('#adminPassword').value;
+  if (nickname.toLowerCase() !== 'kyo') throw new Error('Admin sign-in is only available for username kyo.');
+  if (!password) { $('#adminPassword').focus(); throw new Error('Enter the admin password.'); }
+  await api('/admin', { username: nickname, password });
+  admin = true;
+  location.href = '/admin.html';
+});
+if ($('#adminLoginForm')) $('#adminLoginForm').onsubmit = run(async e => {
+  e.preventDefault();
+  await api('/admin', {
+    username: e.target.elements.username.value,
+    password: e.target.elements.password.value
   });
-};
+  admin = true;
+  $('#adminLogin').hidden = true;
+  $('#adminPanel').hidden = false;
+  await refreshAdminDashboard();
+});
 if ($('#life')) $('#life').onsubmit = run(async e => { e.preventDefault(); await api('/admin/lifespan', { minutes: +e.target.minutes.value }); say('Lifespan saved.', 'success'); });
+if ($('#adminRefresh')) $('#adminRefresh').onclick = run(refreshAdminDashboard);
+setInterval(() => {
+  if (admin && !roomPage && $('#adminPanel') && !$('#adminPanel').hidden) run(refreshAdminDashboard)();
+}, 30000);
 const themeNames = new Map([
   ['neon', 'Neon'], ['dusk', 'Dusk'], ['forest', 'Forest'], ['petal', 'Petal Mist'],
   ['sage', 'Sage Bloom'], ['linen', 'Lavender Linen'], ['crimson', 'Crimson Rose'],
@@ -710,7 +890,9 @@ window.addEventListener('load', run(async () => {
   const c = await api('/config');
   admin = c.admin;
   if ($('#adminPanel')) $('#adminPanel').hidden = !admin;
+  if ($('#adminLogin')) $('#adminLogin').hidden = admin;
   if (roomPage) setWorkspaceLayout(workspaceLayout);
   if ($('#captcha')) widget = window.turnstile?.render('#captcha', { sitekey: c.sitekey });
   await route();
+  if (admin && !roomPage) await run(refreshAdminDashboard)();
 }));

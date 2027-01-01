@@ -17,9 +17,9 @@
 <meta name="twitter:description" content="Create a room, invite up to three teammates, and code together in a shared Python workspace.">
 <meta name="twitter:image" content="https://vsquads.vercel.app/welcome-guide.png">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Fira+Code&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=22">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
-<script src="app.js?v=23" defer></script>
+<script src="app.js?v=26" defer></script>
 </head>
 <body data-page="lobby">
 <header class="topbar">
@@ -59,7 +59,6 @@
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="luigi" data-chaos-only hidden><span class="theme-swatch swatch-luigi"></span>Luigi</button>
       </div>
     </div>
-    <button id="adminBtn" class="quiet" type="button">Admin</button>
   </div>
 </header>
 <p id="msg" role="status" aria-live="polite"></p>
@@ -97,7 +96,12 @@
         <section class="setup-step" data-step="1" aria-labelledby="stepOneTitle">
           <h3 id="stepOneTitle" tabindex="-1">What should we call you?</h3>
           <p class="step-hint">Your name will appear beside your shared screen.</p>
-          <label>Nickname <input name="nickname" maxlength="24" placeholder="How others will see you" required autocomplete="nickname" aria-describedby="nicknameHint"><small id="nicknameHint" class="field-hint">Use 1-24 characters.</small></label>
+          <label>Username / nickname <input name="nickname" maxlength="24" placeholder="How others will see you" required autocomplete="nickname" aria-describedby="nicknameHint"><small id="nicknameHint" class="field-hint">Use 1-24 characters. Admin sign-in is available only as kyo.</small></label>
+          <div id="adminAccess" class="admin-access" hidden>
+            <p class="eyebrow">Admin access</p>
+            <label>Admin password <input id="adminPassword" type="password" minlength="12" maxlength="200" autocomplete="current-password"></label>
+            <button id="adminSignIn" class="quiet" type="button">Sign in as kyo</button>
+          </div>
           <button id="setupNext" type="button">Continue</button>
         </section>
         <section class="setup-step" data-step="2" aria-labelledby="stepTwoTitle" hidden>
@@ -135,10 +139,6 @@
       <ul id="rooms"></ul>
     </section>
   </div>
-  <section id="adminPanel" hidden>
-    <h2>Admin panel</h2>
-    <form id="life"><label>Lifespan for new rooms (minutes) <input name="minutes" type="number" min="10" max="10080" value="240"></label><button>Save lifespan</button></form>
-  </section>
   <footer class="site-footer">
     <span>Made for coding together</span>
     <a href="https://kyodev.vercel.app">Meet the developer <span aria-hidden="true">↗</span></a>

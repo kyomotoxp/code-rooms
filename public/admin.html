@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-theme="neon">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin dashboard · Code Rooms</title>
+<meta name="description" content="Manage active Code Rooms and moderate room members.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Fira+Code&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=22">
+<script src="app.js?v=26" defer></script>
+</head>
+<body data-page="admin">
+<header class="topbar">
+  <a class="brand" href="/index.html" aria-label="Code Rooms home"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Code Rooms</span></a>
+  <div class="topbar-actions">
+    <div class="theme-control">
+      <span id="themeLabel" class="theme-label">Theme</span>
+      <select id="theme" aria-hidden="true" tabindex="-1" hidden>
+        <option value="neon">Neon</option><option value="dusk">Dusk</option><option value="forest">Forest</option>
+        <option value="petal">Petal Mist</option><option value="sage">Sage Bloom</option>
+        <option value="linen">Lavender Linen</option><option value="crimson">Crimson Rose</option>
+        <option value="harvest">Harvest Gold</option><option value="rosewood">Rosewood</option>
+        <option value="coastal">Coastal Sky</option><option value="amethyst">Amethyst Haze</option><option value="chaos">Chaos</option>
+        <option value="aurora" data-chaos-only hidden>Aurora</option><option value="sunset" data-chaos-only hidden>Sunset</option>
+        <option value="mauve-glow" data-chaos-only hidden>Mauve Glow</option><option value="luigi" data-chaos-only hidden>Luigi</option>
+      </select>
+      <button id="themeToggle" class="quiet theme-toggle" type="button" aria-labelledby="themeLabel themeCurrent" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu">
+        <span id="themeCurrent">Neon</span><span class="theme-chevron" aria-hidden="true"></span>
+      </button>
+      <div id="themeMenu" class="theme-menu" role="menu" aria-label="Choose a theme" aria-hidden="true" hidden>
+        <div class="theme-menu-heading" role="presentation">Pick a palette <span id="themeCount">12 themes</span></div>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="true" data-theme-value="neon"><span class="theme-swatch swatch-neon"></span>Neon</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="dusk"><span class="theme-swatch swatch-dusk"></span>Dusk</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="forest"><span class="theme-swatch swatch-forest"></span>Forest</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="petal"><span class="theme-swatch swatch-petal"></span>Petal Mist</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="sage"><span class="theme-swatch swatch-sage"></span>Sage Bloom</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="linen"><span class="theme-swatch swatch-linen"></span>Lavender Linen</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="crimson"><span class="theme-swatch swatch-crimson"></span>Crimson Rose</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="harvest"><span class="theme-swatch swatch-harvest"></span>Harvest Gold</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="rosewood"><span class="theme-swatch swatch-rosewood"></span>Rosewood</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="coastal"><span class="theme-swatch swatch-coastal"></span>Coastal Sky</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="amethyst"><span class="theme-swatch swatch-amethyst"></span>Amethyst Haze</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="chaos"><span class="theme-swatch swatch-chaos"></span>Chaos</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="aurora" data-chaos-only hidden><span class="theme-swatch swatch-aurora"></span>Aurora</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="sunset" data-chaos-only hidden><span class="theme-swatch swatch-sunset"></span>Sunset</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="mauve-glow" data-chaos-only hidden><span class="theme-swatch swatch-mauve-glow"></span>Mauve Glow</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="luigi" data-chaos-only hidden><span class="theme-swatch swatch-luigi"></span>Luigi</button>
+      </div>
+    </div>
+    <a class="quiet admin-home-link" href="/index.html">Back to rooms</a>
+  </div>
+</header>
+<p id="msg" role="status" aria-live="polite"></p>
+<main id="adminMain">
+  <section id="adminLogin" class="panel admin-login" aria-labelledby="adminLoginTitle" hidden>
+    <p class="eyebrow">Restricted area</p>
+    <h1 id="adminLoginTitle">Admin sign in</h1>
+    <p>Sign in with the admin username and database password.</p>
+    <form id="adminLoginForm">
+      <label>Username <input name="username" value="kyo" autocomplete="username" required maxlength="24"></label>
+      <label>Admin password <input name="password" type="password" minlength="12" autocomplete="current-password" required maxlength="200"></label>
+      <button>Sign in</button>
+    </form>
+  </section>
+  <section id="adminPanel" class="admin-dashboard panel" aria-labelledby="adminTitle" hidden>
+    <div class="admin-heading">
+      <div>
+        <p class="eyebrow">Site controls</p>
+        <h1 id="adminTitle">Admin dashboard</h1>
+        <p class="admin-intro">Monitor active rooms, adjust expiry, and moderate members.</p>
+      </div>
+    </div>
+    <div id="adminStats" class="admin-stats" aria-label="Room overview">
+      <article class="admin-stat"><span>Active rooms</span><strong id="adminRoomCount">0</strong></article>
+      <article class="admin-stat"><span>Members online</span><strong id="adminMemberCount">0</strong></article>
+      <article class="admin-stat"><span>Private rooms</span><strong id="adminPrivateCount">0</strong></article>
+    </div>
+    <section class="admin-settings" aria-labelledby="adminSettingsTitle">
+      <div>
+        <h2 id="adminSettingsTitle">New room defaults</h2>
+        <p>Set the starting lifespan for rooms created from now on.</p>
+      </div>
+      <form id="life"><label>Lifespan (minutes) <input name="minutes" type="number" min="10" max="10080" value="240"></label><button>Save default</button></form>
+    </section>
+    <section class="admin-rooms-section" aria-labelledby="adminRoomsTitle">
+      <div class="admin-section-heading">
+        <div>
+          <h2 id="adminRoomsTitle">Active rooms</h2>
+          <p>Extend a room or take action on one of its members.</p>
+        </div>
+        <button id="adminRefresh" class="quiet" type="button">Refresh rooms</button>
+      </div>
+      <div id="adminRooms" class="admin-room-list" aria-live="polite"></div>
+    </section>
+  </section>
+</main>
+</body>
+</html>

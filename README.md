@@ -38,8 +38,8 @@ Code Rooms is a browser-based collaborative coding workspace. A room can host up
 - **Shared Python editor** — edit code together with conflict detection.
 - **Browser-based Python** — run Python using Pyodide inside a sandboxed browser frame.
 - **Output sharing** — publish the latest run result to the room.
-- **Room controls** — room leaders and admins have moderation controls.
-- **Admin panel** — manage room lifespan and room moderation.
+- **Room controls** — room leaders and admins can manage saving permissions and remove members.
+- **Admin dashboard** — review active rooms, member counts, visibility, and expiry; extend room lifespans and kick or ban members. Admin sign-in is limited to username `kyo`, with a bcrypt password hash stored in Neon.
 - **Themes** — choose from twelve standard interface themes, plus four palettes available during Chaos Mode.
 - **Chaos mode** — room leaders start Mild roulette (60s) or Wild roulette (30s plus join/save/run events); everyone can vote or choose a shared palette, and personal themes return when chaos stops.
 - **Abuse protections** — rate limits are stored in PostgreSQL and room creation/joining is protected by Cloudflare Turnstile.
@@ -64,6 +64,7 @@ code-rooms/
 ├── public/
 │   ├── index.html       # Landing page, room discovery and create/join flow
 │   ├── room.html        # Room workspace and shared Python editor
+│   ├── admin.html       # Admin sign-in and room management dashboard
 │   ├── app.js           # Shared room, lobby, theme and admin UI logic
 │   ├── runner.js        # Shared Python editor and run coordination (room page only)
 │   ├── sandbox.html     # Isolated browser-side Python runtime
@@ -127,7 +128,16 @@ Never commit your real `.env` file or share database passwords, admin passwords,
 
 ### 5. Prepare the database
 
-Create a Neon PostgreSQL database and apply the SQL in `migrate.sql`. For an existing Code Rooms database, back it up and rerun the idempotent migration to add the Chaos Mode columns and vote table.
+Create a Neon PostgreSQL database and apply the SQL in `migrate.sql`. For an existing Code Rooms database, back it up and rerun the idempotent migration to add the Chaos Mode columns, vote table, and admin credential table. Then create or reset the `kyo` admin password in Neon:
+
+```sql
+INSERT INTO admin_credentials (username, password_hash)
+VALUES ('kyo', crypt(encode(digest('REPLACE_WITH_A_LONG_RANDOM_PASSWORD', 'sha256'), 'hex'), gen_salt('bf', 12)))
+ON CONFLICT (username) DO UPDATE
+SET password_hash = EXCLUDED.password_hash, updated_at = now();
+```
+
+Replace the placeholder in the SQL editor with your own strong password. Only its bcrypt hash is stored in the database.
 
 > The migration is designed to be safe to rerun. Back up existing data before applying schema updates.
 
@@ -144,7 +154,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 | Variable | Required | Description |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | Neon PostgreSQL connection string. |
-| `ADMIN_PASSWORD` | Yes | Password used to access the admin session. |
+| `ADMIN_SESSION_SECRET` | Yes | Random secret used to sign admin session cookies; it is not the admin password. `ADMIN_PASSWORD` is accepted as a legacy fallback for this setting only. |
 | `TURNSTILE_SITE_KEY` | Yes | Cloudflare Turnstile public site key. |
 | `TURNSTILE_SECRET` | Yes | Cloudflare Turnstile secret key. Keep this private. |
 | `SECURE_COOKIES` | No | Set to `1` to force secure cookies outside Vercel. Vercel enables secure cookies automatically. |
@@ -174,7 +184,8 @@ The database must be provisioned separately in Neon. Keep all credentials in Ver
 ## Security
 
 - Keep `.env` out of Git.
-- Use a strong, unique admin password.
+- Use a strong, unique admin password; it is stored as a bcrypt hash in Neon.
+- Keep `ADMIN_SESSION_SECRET` private; it signs admin session cookies.
 - Keep the Turnstile secret key and database connection string private.
 - Restrict the Turnstile widget to the hostnames used by your deployment.
 - Review the runtime notes before exposing the application to untrusted users.

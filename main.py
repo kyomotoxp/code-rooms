@@ -1,6 +1,7 @@
 import hashlib, hmac, json, os, secrets, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Literal
+from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
 from dotenv import load_dotenv
@@ -12,7 +13,9 @@ from runner import make_router
 
 load_dotenv()
 DB = os.environ["DATABASE_URL"]
-ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
+ADMIN_SESSION_SECRET = os.getenv("ADMIN_SESSION_SECRET") or os.getenv("ADMIN_PASSWORD")
+if not ADMIN_SESSION_SECRET:
+    raise RuntimeError("Set ADMIN_SESSION_SECRET to sign admin session cookies.")
 ON_VERCEL = bool(os.getenv("VERCEL"))
 SECURE = ON_VERCEL or os.getenv("SECURE_COOKIES") == "1"
 
@@ -20,7 +23,7 @@ def db():   # prepare_threshold=None works with Neon's pooled connection
     return psycopg.connect(DB, row_factory=dict_row, prepare_threshold=None)
 
 def sign(sid, until):
-    return hmac.new(ADMIN_PASSWORD.encode(), f"{sid}.{until}".encode(), "sha256").hexdigest()
+    return hmac.new(ADMIN_SESSION_SECRET.encode(), f"{sid}.{until}".encode(), "sha256").hexdigest()
 
 def is_admin(sid, cookie):
     until, _, mac = cookie.partition(".")
@@ -111,6 +114,7 @@ class Save(BaseModel):
 class Action(BaseModel):
     action: str
     slot: int = 0
+    member_id: UUID | None = None
 
 class ChaosAction(BaseModel):
     action: Literal["start", "stop", "level", "vote", "theme"]
@@ -118,10 +122,14 @@ class ChaosAction(BaseModel):
     theme: str | None = Field(default=None, max_length=24)
 
 class Admin(BaseModel):
-    password: str = Field(max_length=200)
+    username: str = Field(min_length=1, max_length=24)
+    password: str = Field(min_length=12, max_length=200)
 
 class Life(BaseModel):
     minutes: int = Field(ge=10, le=10080)
+
+class RoomExtension(BaseModel):
+    minutes: int = Field(ge=1, le=10080)
 
 CHAOS_THEMES = (
     "neon", "dusk", "forest", "petal", "sage", "linen", "crimson",
@@ -177,6 +185,44 @@ def rooms(request: Request):
             FROM rooms r LEFT JOIN members m ON m.room_id=r.id
             WHERE r.expires_at > now() AND (NOT r.is_private OR %s)
             GROUP BY r.id ORDER BY r.created_at DESC LIMIT 50""", (request.state.admin,)).fetchall()
+
+@app.get("/api/admin/rooms")
+def admin_rooms(request: Request):
+    if not request.state.admin:
+        raise HTTPException(403, "Admins only.")
+    with db() as c:
+        c.execute("DELETE FROM rooms WHERE expires_at <= now()")
+        drop_idle(c)
+        rows = c.execute("""SELECT r.code, r.name, r.is_private, r.expires_at,
+                m.id::text AS member_id, m.slot, m.nickname, m.role
+            FROM rooms r LEFT JOIN members m ON m.room_id=r.id
+            WHERE r.expires_at > now()
+            ORDER BY r.created_at DESC, m.slot""").fetchall()
+    rooms_by_code = {}
+    for row in rows:
+        room = rooms_by_code.setdefault(row["code"], {
+            "code": row["code"], "name": row["name"], "is_private": row["is_private"],
+            "expires_at": row["expires_at"], "members": [],
+        })
+        if row["member_id"]:
+            room["members"].append({
+                "id": row["member_id"], "slot": row["slot"],
+                "nickname": row["nickname"], "role": row["role"],
+            })
+    for room in rooms_by_code.values():
+        room["member_count"] = len(room["members"])
+    return list(rooms_by_code.values())
+
+@app.post("/api/admin/rooms/{code}/extend")
+def extend_room(code: str, body: RoomExtension, request: Request):
+    if not request.state.admin:
+        raise HTTPException(403, "Admins only.")
+    with db() as c:
+        room = get_room(c, code, lock=True)
+        updated = c.execute("""UPDATE rooms
+            SET expires_at=expires_at + make_interval(mins => %s)
+            WHERE id=%s RETURNING expires_at""", (body.minutes, room["id"])).fetchone()
+    return {"expires_at": updated["expires_at"]}
 
 @app.post("/api/rooms")
 def create(body: Create, request: Request):
@@ -349,15 +395,23 @@ def action(code: str, body: Action, request: Request):
             c.execute("UPDATE rooms SET pinned_slot=%s WHERE id=%s", (pin, rid))
         elif body.action == "delete" and admin:
             c.execute("DELETE FROM rooms WHERE id=%s", (rid,))
-        elif body.action in ("kick", "lock") and (admin or (me and me["role"] == "leader")):
-            target = c.execute("SELECT * FROM members WHERE room_id=%s AND slot=%s", (rid, body.slot)).fetchone()
+        elif body.action in ("kick", "ban", "lock") and (admin or (me and me["role"] == "leader")):
+            if body.action == "ban" and not admin:
+                raise HTTPException(403, "Only admins can ban coders.")
+            if body.member_id:
+                target = c.execute("SELECT * FROM members WHERE room_id=%s AND id=%s",
+                                   (rid, body.member_id)).fetchone()
+            else:
+                target = c.execute("SELECT * FROM members WHERE room_id=%s AND slot=%s",
+                                   (rid, body.slot)).fetchone()
             if not target or (target["role"] == "leader" and not admin):
                 raise HTTPException(403, "You can't do that to this coder.")
             if body.action == "lock":
                 c.execute("UPDATE members SET can_save = NOT can_save WHERE id=%s", (target["id"],))
             else:
-                c.execute("INSERT INTO bans (room_id,session_hash) VALUES (%s,%s) ON CONFLICT DO NOTHING",
-                          (rid, target["session_hash"]))
+                if body.action == "ban":
+                    c.execute("INSERT INTO bans (room_id,session_hash) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                              (rid, target["session_hash"]))
                 c.execute("DELETE FROM members WHERE id=%s", (target["id"],))
                 if target["role"] == "leader":
                     c.execute("""UPDATE members SET role='leader' WHERE id=(SELECT id FROM members
@@ -369,7 +423,14 @@ def action(code: str, body: Action, request: Request):
 @app.post("/api/admin")
 def admin_login(body: Admin, request: Request, response: Response):
     limit(request, "admin", 5)
-    if not hmac.compare_digest(body.password.encode(), ADMIN_PASSWORD.encode()):
+    username = body.username.strip().lower()
+    if username != "kyo":
+        raise HTTPException(403, "Wrong password.")
+    with db() as c:
+        credential = c.execute("""SELECT password_hash,
+                crypt(encode(digest(%s, 'sha256'), 'hex'), password_hash) AS verified_hash
+            FROM admin_credentials WHERE username=%s""", (body.password, username)).fetchone()
+    if not credential or not hmac.compare_digest(credential["password_hash"], credential["verified_hash"]):
         raise HTTPException(403, "Wrong password.")
     until = str(int(time.time()) + 8 * 3600)
     response.set_cookie("adm", f"{until}.{sign(request.state.sid, until)}", max_age=8 * 3600,

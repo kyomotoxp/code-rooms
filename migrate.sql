@@ -1,7 +1,14 @@
 -- Full schema for a new database. Safe to run again on an existing one.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 CREATE TABLE IF NOT EXISTS app_settings (id int PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   room_lifespan_minutes int NOT NULL DEFAULT 240 CHECK (room_lifespan_minutes > 0));
 INSERT INTO app_settings (id) VALUES (1) ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS admin_credentials (
+  username text PRIMARY KEY CHECK (username = 'kyo'),
+  password_hash text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now());
 
 CREATE TABLE IF NOT EXISTS rooms (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL UNIQUE,
   name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40), is_private boolean NOT NULL DEFAULT false,

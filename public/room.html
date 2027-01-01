@@ -18,10 +18,10 @@
 <meta name="twitter:image" content="https://vsquads.vercel.app/welcome-guide.png">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Fira+Code&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=22">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" defer></script>
-<script src="app.js?v=23" defer></script>
+<script src="app.js?v=26" defer></script>
 <script src="runner.js?v=4" defer></script>
 </head>
 <body data-page="room">
@@ -62,14 +62,24 @@
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="luigi" data-chaos-only hidden><span class="theme-swatch swatch-luigi"></span>Luigi</button>
       </div>
     </div>
-    <button id="adminBtn" class="quiet" type="button">Admin</button>
   </div>
 </header>
 <p id="msg" role="status" aria-live="polite"></p>
+<div id="adminArrival" class="admin-arrival" role="status" aria-live="polite" hidden>
+  <div class="admin-arrival-card">
+    <span class="admin-arrival-kicker">Privileged session detected</span>
+    <strong class="admin-arrival-title">ADMIN ACCESS</strong>
+    <span id="adminArrivalRoom" class="admin-arrival-room"></span>
+  </div>
+</div>
 
 <main id="room">
   <div class="bar">
     <h1 id="roomName" tabindex="-1"></h1>
+    <span id="adminBadge" class="admin-badge" hidden>
+      <span class="admin-emblem" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span>ADMIN MODE</span>
+    </span>
     <div id="connection" class="connection connected" role="status" aria-live="polite"><span class="status-dot"></span><span id="connectionText">Connected</span></div>
     <time id="timer"></time>
     <button id="copy" class="quiet">Copy invite link</button>
