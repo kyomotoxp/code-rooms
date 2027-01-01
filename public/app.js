@@ -211,37 +211,40 @@ function updateChaosPanel(chaos) {
     vote.querySelector('.chaos-vote-count').textContent = `${chaos.votes[vote.dataset.themeValue] || 0} votes`;
   }
 }
+function closeChaosActivation() {
+  const overlay = $('#chaosActivation');
+  clearTimeout(chaosOverlayTimer);
+  if (overlay.hidden) return;
+  overlay.hidden = true;
+  $('header').inert = false;
+  $('#room').inert = false;
+  $('#msg').inert = false;
+  if (chaosFocusReturn?.isConnected) chaosFocusReturn.focus({ preventScroll: true });
+  chaosFocusReturn = null;
+}
 function showChaosActivation() {
   const overlay = $('#chaosActivation');
   clearTimeout(chaosOverlayTimer);
   chaosFocusReturn = document.activeElement;
   overlay.hidden = false;
-  overlay.dataset.phase = 'warning';
-  $('#chaosPhase').textContent = 'INCOMING CHAOS';
-  $('#chaosCharacter').src = 'chaos-warning.png';
-  $('#chaosOverlayTitle').textContent = 'Wait—what is happening?';
-  $('#chaosOverlayCopy').textContent = 'The room is about to get unpredictable.';
+  overlay.dataset.phase = 'active';
+  $('#chaosPhase').textContent = 'QUICK GUIDE';
+  $('#chaosCharacter').src = 'chaos-active.png';
+  $('#chaosOverlayTitle').textContent = 'Chaos Mode is live';
+  $('#chaosOverlayCopy').textContent = 'Palettes shift automatically. Vote below, or pick a palette from Theme to change it for everyone.';
   $('header').inert = true;
   $('#room').inert = true;
   $('#msg').inert = true;
-  overlay.focus();
-  chaosOverlayTimer = setTimeout(() => {
-    if (overlay.hidden) return;
-    overlay.dataset.phase = 'active';
-    $('#chaosPhase').textContent = 'CHAOS ACTIVATED';
-    $('#chaosCharacter').src = 'chaos-active.png';
-    $('#chaosOverlayTitle').textContent = 'Chaos mode is live!';
-    $('#chaosOverlayCopy').textContent = 'Vote together to lock a palette, or let the roulette roll.';
-    chaosOverlayTimer = setTimeout(() => {
-      overlay.hidden = true;
-      $('header').inert = false;
-      $('#room').inert = false;
-      $('#msg').inert = false;
-      if (chaosFocusReturn?.isConnected) chaosFocusReturn.focus({ preventScroll: true });
-      chaosFocusReturn = null;
-    }, 3600);
-  }, 3200);
+  $('#chaosSkip').focus();
+  overlay.onkeydown = event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeChaosActivation();
+    }
+  };
+  chaosOverlayTimer = setTimeout(closeChaosActivation, 4200);
 }
+if ($('#chaosSkip')) $('#chaosSkip').onclick = closeChaosActivation;
 function maybeShowChaosActivation() {
   if (!pendingChaosActivation || !$('#roomLoading').hidden) return;
   pendingChaosActivation = false;

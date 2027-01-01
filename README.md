@@ -33,14 +33,15 @@ Code Rooms is a browser-based collaborative coding workspace. A room can host up
 - **Room readiness screen** — load room and editor state before entry, with a guide character and rotating tips.
 - **Four-member limit** — each room has up to four coder slots.
 - **Public and private rooms** — optionally protect a room with a passcode.
+- **Invite previews** — shared links include a Code Rooms title, description, and preview image.
 - **Collaborative workspace** — view member panes and arrange them in grid, split, or focus layouts.
 - **Shared Python editor** — edit code together with conflict detection.
 - **Browser-based Python** — run Python using Pyodide inside a sandboxed browser frame.
 - **Output sharing** — publish the latest run result to the room.
 - **Room controls** — room leaders and admins have moderation controls.
 - **Admin panel** — manage room lifespan and room moderation.
-- **Themes** — choose from twelve interface themes in a compact palette picker.
-- **Chaos mode** — room leaders start Mild roulette (60s) or Wild roulette (30s plus join/save/run events); everyone votes for the next palette, and personal themes return when chaos stops.
+- **Themes** — choose from twelve standard interface themes, plus four palettes available during Chaos Mode.
+- **Chaos mode** — room leaders start Mild roulette (60s) or Wild roulette (30s plus join/save/run events); everyone can vote or choose a shared palette, and personal themes return when chaos stops.
 - **Abuse protections** — rate limits are stored in PostgreSQL and room creation/joining is protected by Cloudflare Turnstile.
 
 ## Tech stack

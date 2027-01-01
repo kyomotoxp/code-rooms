@@ -11,6 +11,8 @@
 [data-theme=amethyst]{--bg:#655A7C;--surface:#574D6D;--surface-2:#4D445F;--text:#FDF1E3;--muted:#E1D6E4;--accent:#AC92C1;--accent-text:#FDF1E3;--fill:#AC92C1;--on:#30273B;--line:rgba(253,241,227,.2);--glow:0 18px 50px rgba(172,146,193,.18);--code-string:#F5D19D;--code-number:#A8D9E6;--code-comment:#D2C4D9;--code-error:#FFB3AA}
 [data-theme=chaos]{color-scheme:dark;--bg:#101114;--surface:#211D20;--surface-2:#2B2528;--text:#F7F5F0;--muted:#829A75;--accent:#D94E35;--accent-text:#B9F45D;--fill:#F07848;--on:#101114;--line:rgba(185,244,93,.2);--glow:0 18px 50px rgba(217,78,53,.2);--code-string:#F6B98C;--code-number:#B9F45D;--code-comment:#829A75;--code-error:#FF9A85}
 [data-theme=aurora]{color-scheme:light;--bg:#EAF2FF;--surface:#F5F8FF;--surface-2:#FFFFFF;--text:#202B42;--muted:#52627C;--accent:#3B82F6;--accent-text:#315FB3;--fill:linear-gradient(110deg,#3B82F6,#60A5FA,#A78BFA,#FBCFE8);--on:#FFFFFF;--line:rgba(32,43,66,.16);--glow:0 18px 50px rgba(96,165,250,.2);--code-string:#7C3F8C;--code-number:#075C75;--code-comment:#52627C;--code-error:#982637}
+[data-theme=aurora] body{background:radial-gradient(ellipse at 12% 3%,rgba(59,130,246,.18),transparent 35%),radial-gradient(ellipse at 88% 10%,rgba(167,139,250,.2),transparent 34%),radial-gradient(ellipse at 58% 72%,rgba(251,207,232,.23),transparent 46%),var(--bg)}
+[data-theme=aurora] .hero h1 span{background:linear-gradient(105deg,#2563EB,#8B5CF6,#DB4F9B);background-clip:text;-webkit-background-clip:text;color:transparent}
 [data-theme=sunset]{--bg:#2C1B12;--surface:#3D281B;--surface-2:#503523;--text:#FFF4E4;--muted:#E3C6A6;--accent:#F88F22;--accent-text:#FFC15A;--fill:linear-gradient(110deg,#EA6113,#F88F22,#FBB931,#FFE3B3);--on:#2C1B12;--line:rgba(255,244,228,.18);--glow:0 18px 50px rgba(248,143,34,.2);--code-string:#FFE3B3;--code-number:#FBB931;--code-comment:#D5B393;--code-error:#FF9A85}
 [data-theme=mauve-glow]{--bg:#1B1720;--surface:#29222F;--surface-2:#362B3D;--text:#FFF2E7;--muted:#D3B8CE;--accent:#D247B3;--accent-text:#F29BD8;--fill:linear-gradient(110deg,#78109A,#D247B3,#F8C779,#FFE5C6);--on:#1B1720;--line:rgba(255,242,231,.18);--glow:0 18px 50px rgba(210,71,179,.2);--code-string:#F8C779;--code-number:#DFA6E9;--code-comment:#D3B8CE;--code-error:#FF9A9A}
 [data-theme=luigi]{--bg:#102117;--surface:#1A3021;--surface-2:#24402B;--text:#F7F4E8;--muted:#C2D8AF;--accent:#30B155;--accent-text:#79CE67;--fill:linear-gradient(110deg,#FFE3B3,#C2DD6C,#79CE67,#30B155);--on:#102117;--line:rgba(247,244,232,.18);--glow:0 18px 50px rgba(48,177,85,.2);--code-string:#FFE3B3;--code-number:#C2DD6C;--code-comment:#C2D8AF;--code-error:#FF9A85}
@@ -385,11 +387,10 @@ input,select,textarea{scroll-margin:100px}
 .chaos-activation-card img{width:min(52vw,350px);height:min(43vh,390px);margin:4px 0 0;object-fit:contain}
 .chaos-activation-card h2{margin:0;color:#F7F5F0;font-size:clamp(1.4rem,4vw,2rem);letter-spacing:-.04em}
 .chaos-activation-card p{margin:7px 0 0;color:#C4C7BF;font-size:.92rem}
-.chaos-activation[data-phase=warning] .chaos-activation-card{animation:chaos-panic .32s ease-in-out 2}
+.chaos-skip{min-width:112px;margin-top:16px}
 .chaos-activation[data-phase=active] .chaos-activation-card{border-color:rgba(240,120,72,.7);box-shadow:0 24px 90px rgba(0,0,0,.55),0 0 52px rgba(217,78,53,.26)}
 @keyframes chaos-screen-in{from{opacity:0}}
 @keyframes chaos-card-in{from{opacity:0;transform:translateY(12px) scale(.97)}}
-@keyframes chaos-panic{25%{transform:translateX(-4px) rotate(-.4deg)}75%{transform:translateX(4px) rotate(.4deg)}}
 .room-loading:before{
   position:absolute;
   z-index:-1;
@@ -482,7 +483,7 @@ input,select,textarea{scroll-margin:100px}
   .chaos-choices{grid-template-columns:1fr}
   .chaos-vote{min-height:44px}
   .chaos-activation-card{padding:14px 15px 18px}
-  .chaos-activation-card img{width:min(72vw,320px);height:min(43vh,340px)}
+  .chaos-activation-card img{width:min(58vw,250px);height:min(28vh,220px)}
   .loading-card{margin:clamp(32px,9vh,70px) 14px 0;padding:22px 18px}
   .room-guide{left:0;width:min(48vw,240px);max-height:38vh}
   .guide-bubble{right:12px;bottom:clamp(145px,27vh,205px);left:clamp(145px,38vw,225px);width:auto;padding:11px 13px}

@@ -4,12 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Rooms</title>
+<meta name="description" content="Join a shared Code Rooms workspace and build together with your team.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Code Rooms">
+<meta property="og:title" content="Join a Code Rooms workspace">
+<meta property="og:description" content="Join a shared Python workspace, collaborate live, and build together with your team.">
+<meta property="og:url" content="https://vsquads.vercel.app/room.html">
+<meta property="og:image" content="https://vsquads.vercel.app/welcome-guide.png">
+<meta property="og:image:alt" content="A friendly Code Rooms guide welcomes you to collaborate.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Join a Code Rooms workspace">
+<meta name="twitter:description" content="Join a shared Python workspace, collaborate live, and build together with your team.">
+<meta name="twitter:image" content="https://vsquads.vercel.app/welcome-guide.png">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Fira+Code&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" defer></script>
-<script src="app.js?v=22" defer></script>
+<script src="app.js?v=23" defer></script>
 <script src="runner.js?v=4" defer></script>
 </head>
 <body data-page="room">
@@ -144,10 +156,11 @@
 </main>
 <div id="chaosActivation" class="chaos-activation" role="dialog" aria-modal="true" aria-labelledby="chaosOverlayTitle" tabindex="-1" hidden>
   <div class="chaos-activation-card">
-    <span id="chaosPhase" class="chaos-phase">INCOMING CHAOS</span>
-    <img id="chaosCharacter" src="chaos-warning.png" alt="" fetchpriority="high">
-    <h2 id="chaosOverlayTitle">Wait—what is happening?</h2>
-    <p id="chaosOverlayCopy">The room is about to get unpredictable.</p>
+    <span id="chaosPhase" class="chaos-phase">QUICK GUIDE</span>
+    <img id="chaosCharacter" src="chaos-active.png" alt="" fetchpriority="high">
+    <h2 id="chaosOverlayTitle">Chaos Mode is live</h2>
+    <p id="chaosOverlayCopy">Palettes shift automatically. Vote below, or pick a palette from Theme to change it for everyone.</p>
+    <button id="chaosSkip" class="quiet chaos-skip" type="button">Skip</button>
   </div>
 </div>
 <section id="roomLoading" class="room-loading" role="status" aria-labelledby="loadingTitle" aria-live="polite" aria-busy="true" hidden>
