@@ -2,6 +2,7 @@ const $ = s => document.querySelector(s);
 const panes = new Map(), hiddenSlots = new Set();
 let code = '', admin = false, widget, timer, expires, last, activePaneId = null, workspaceLayout = 'grid', routeGeneration = 0;
 let loadingTimer, loadingStartedAt = 0, loadingTipIndex = -1, adminArrivalTimer, adminBadgeShimmerTimer;
+let knownAdminVisitors = new Map(), adminPresenceInitialized = false;
 let chaosActive = false, lastChaosActivation = null, pendingChaosActivation = false, chaosOptionsSignature = '';
 let chaosOverlayTimer, chaosFocusReturn = null;
 let adminDashboardBusy = false;
@@ -130,19 +131,55 @@ function showLoadingError(error) {
   $('#roomLoading').setAttribute('aria-busy', 'false');
   $('#loadingRetry').focus();
 }
-function showAdminArrival() {
+function showAdminAnnouncement(title, detail) {
   const overlay = $('#adminArrival');
-  if (!overlay || !admin || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    maybeShowChaosActivation();
-    return;
-  }
-  $('#adminArrivalRoom').textContent = $('#roomName').textContent;
+  if (!overlay) return;
+  const character = $('#adminArrivalCharacter');
+  if (character && !character.hasAttribute('src')) character.src = character.dataset.src;
+  $('#adminArrivalTitle').textContent = title;
+  $('#adminArrivalRoom').textContent = detail;
   overlay.hidden = false;
+  overlay.classList.remove('is-entering');
+  void overlay.offsetWidth;
+  overlay.classList.add('is-entering');
   clearTimeout(adminArrivalTimer);
   adminArrivalTimer = setTimeout(() => {
     overlay.hidden = true;
-    maybeShowChaosActivation();
-  }, 2100);
+    overlay.classList.remove('is-entering');
+  }, 5200);
+}
+function showAdminArrival() {
+  if (!admin) return;
+  showAdminAnnouncement('ADMIN MODE ACTIVE', `You entered ${$('#roomName').textContent} with admin access.`);
+}
+function adminVisitorChip(visitor) {
+  const chip = document.createElement('span'), emblem = document.createElement('span'),
+    name = document.createElement('span'), label = document.createElement('span');
+  chip.className = 'room-admin-chip';
+  emblem.className = 'admin-emblem';
+  emblem.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 9; i++) emblem.append(document.createElement('i'));
+  name.className = 'room-admin-name';
+  name.textContent = visitor.username;
+  label.className = 'room-admin-tag';
+  label.textContent = 'ADMIN';
+  chip.append(emblem, name, label);
+  return chip;
+}
+function updateRoomAdminPresence(state) {
+  const visitors = state.adminVisitors || [];
+  const list = $('#roomAdminVisitors');
+  if (list) {
+    list.replaceChildren(...visitors.map(adminVisitorChip));
+    $('#roomAdminPresence').hidden = visitors.length === 0;
+  }
+  if (adminPresenceInitialized) {
+    const entered = visitors.find(visitor =>
+      visitor.id !== state.adminVisitorId && knownAdminVisitors.get(visitor.id) !== visitor.entered_at);
+    if (entered) showAdminAnnouncement('ADMIN HAS ENTERED', `${entered.username} entered ${state.name}.`);
+  }
+  knownAdminVisitors = new Map(visitors.map(visitor => [visitor.id, visitor.entered_at]));
+  adminPresenceInitialized = true;
 }
 document.addEventListener('input', event => {
   if (event.target.matches('input')) {
@@ -282,6 +319,11 @@ function showChaosActivation() {
   chaosOverlayTimer = setTimeout(closeChaosActivation, 4200);
 }
 if ($('#chaosSkip')) $('#chaosSkip').onclick = closeChaosActivation;
+if ($('#adminArrivalDismiss')) $('#adminArrivalDismiss').onclick = () => {
+  clearTimeout(adminArrivalTimer);
+  $('#adminArrival').hidden = true;
+  $('#adminArrival').classList.remove('is-entering');
+};
 function maybeShowChaosActivation() {
   if (!pendingChaosActivation || !$('#roomLoading').hidden) return;
   pendingChaosActivation = false;
@@ -481,7 +523,14 @@ async function route() {
   clearTimeout(timer); panes.clear(); hiddenSlots.clear(); activePaneId = null;
   $('#grid')?.replaceChildren();
   say('');
-  code = location.hash.slice(1);
+  const nextCode = location.hash.slice(1);
+  if (roomPage && nextCode !== code) {
+    knownAdminVisitors.clear();
+    adminPresenceInitialized = false;
+    clearTimeout(adminArrivalTimer);
+    if ($('#adminArrival')) $('#adminArrival').hidden = true;
+  }
+  code = nextCode;
   if (roomPage) {
     if (!code) { location.replace('/index.html'); return; }
     showLoading();
@@ -502,7 +551,7 @@ async function route() {
       if (generation !== routeGeneration) return;
       $('#roomName').focus();
       if (last?.admin) showAdminArrival();
-      else maybeShowChaosActivation();
+      maybeShowChaosActivation();
       poll();
     } catch (e) {
       if (generation !== routeGeneration) return;
@@ -565,6 +614,7 @@ async function refresh() {
   last = s; expires = new Date(s.expires);
   document.body.classList.toggle('admin-presence', Boolean(s.admin));
   if ($('#adminBadge')) $('#adminBadge').hidden = !s.admin;
+  updateRoomAdminPresence(s);
   if (s.chaos) {
     applyRoomTheme(s.chaos);
     updateChaosPanel(s.chaos);

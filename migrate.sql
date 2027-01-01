@@ -16,6 +16,14 @@ CREATE TABLE IF NOT EXISTS rooms (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL);
 CREATE INDEX IF NOT EXISTS rooms_expires_at_idx ON rooms (expires_at);
 
+CREATE TABLE IF NOT EXISTS admin_visitors (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_id uuid NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  session_hash text NOT NULL, username text NOT NULL CHECK (username = 'kyo'),
+  entered_at timestamptz NOT NULL DEFAULT now(), seen_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (room_id, session_hash));
+CREATE INDEX IF NOT EXISTS admin_visitors_seen_idx ON admin_visitors (room_id, seen_at);
+
 CREATE TABLE IF NOT EXISTS members (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   room_id uuid NOT NULL REFERENCES rooms(id) ON DELETE CASCADE, session_hash text NOT NULL,
   nickname text NOT NULL CHECK (char_length(nickname) BETWEEN 1 AND 24),

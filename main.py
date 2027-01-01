@@ -91,6 +91,23 @@ def drop_idle(c, room_id=None):   # frees slots left by closed tabs
             FROM members m WHERE NOT EXISTS (SELECT 1 FROM members l WHERE l.room_id=m.room_id AND l.role='leader')
             ORDER BY room_id, joined_at)""")
 
+def touch_admin_presence(c, room, sid):
+    session_hash = sha(sid)
+    inserted = c.execute("""INSERT INTO admin_visitors (room_id,session_hash,username)
+        VALUES (%s,%s,'kyo') ON CONFLICT (room_id,session_hash) DO NOTHING""",
+        (room["id"], session_hash)).rowcount == 1
+    visitor = c.execute("""SELECT id::text AS id, seen_at < now() - interval '15 seconds' AS stale
+        FROM admin_visitors WHERE room_id=%s AND session_hash=%s FOR UPDATE""",
+        (room["id"], session_hash)).fetchone()
+    if not visitor:
+        raise HTTPException(500, "Could not register admin room presence.")
+    if not inserted and visitor["stale"]:
+        c.execute("UPDATE admin_visitors SET entered_at=now(), seen_at=now() WHERE id=%s",
+                  (visitor["id"],))
+    else:
+        c.execute("UPDATE admin_visitors SET seen_at=now() WHERE id=%s", (visitor["id"],))
+    return visitor["id"]
+
 def add_member(c, room, sid, nickname, role):
     used = {r["slot"] for r in c.execute("SELECT slot FROM members WHERE room_id=%s", (room["id"],))}
     free = [s for s in (1, 2, 3, 4) if s not in used]
@@ -279,6 +296,12 @@ def state(code: str, request: Request):
         me = get_member(c, room, request.state.sid)
         if not me and not admin:
             return {"joinRequired": True}
+        admin_visitor_id = touch_admin_presence(c, room, request.state.sid) if admin else None
+        c.execute("DELETE FROM admin_visitors WHERE room_id=%s AND seen_at <= now() - interval '15 seconds'",
+                  (room["id"],))
+        admin_visitors = c.execute("""SELECT id::text AS id, username, entered_at
+            FROM admin_visitors WHERE room_id=%s AND seen_at > now() - interval '15 seconds'
+            ORDER BY entered_at""", (room["id"],)).fetchall()
         members = c.execute("""SELECT slot,nickname,role,can_save,content,id::text AS id
             FROM members WHERE room_id=%s ORDER BY slot""", (room["id"],)).fetchall()
         if chaos_available:
@@ -307,7 +330,8 @@ def state(code: str, request: Request):
             }
     return {"name": room["name"], "pinned": room["pinned_slot"], "expires": room["expires_at"],
             "me": me and me["slot"], "leader": bool(me and me["role"] == "leader"),
-            "admin": admin, "members": members, "chaos": chaos}
+            "admin": admin, "members": members, "chaos": chaos,
+            "adminVisitors": admin_visitors, "adminVisitorId": admin_visitor_id}
 
 @app.post("/api/rooms/{code}/save")
 def save(code: str, body: Save, request: Request):

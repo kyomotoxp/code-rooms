@@ -40,6 +40,7 @@ Code Rooms is a browser-based collaborative coding workspace. A room can host up
 - **Output sharing** — publish the latest run result to the room.
 - **Room controls** — room leaders and admins can manage saving permissions and remove members.
 - **Admin dashboard** — review active rooms, member counts, visibility, and expiry; extend room lifespans and kick or ban members. Admin sign-in is limited to username `kyo`, with a bcrypt password hash stored in Neon.
+- **Admin room presence** — room members see a character announcement when an admin enters, and the admin's name uses the Minecraft font.
 - **Themes** — choose from twelve standard interface themes, plus four palettes available during Chaos Mode.
 - **Chaos mode** — room leaders start Mild roulette (60s) or Wild roulette (30s plus join/save/run events); everyone can vote or choose a shared palette, and personal themes return when chaos stops.
 - **Abuse protections** — rate limits are stored in PostgreSQL and room creation/joining is protected by Cloudflare Turnstile.
@@ -68,11 +69,14 @@ code-rooms/
 │   ├── app.js           # Shared room, lobby, theme and admin UI logic
 │   ├── runner.js        # Shared Python editor and run coordination (room page only)
 │   ├── sandbox.html     # Isolated browser-side Python runtime
+│   ├── admin-arrival.png # Character shown when an admin enters a room
 │   ├── chaos-warning.png # Character art shown before Chaos Mode activates
 │   ├── chaos-active.png # Character art shown when Chaos Mode activates
 │   └── style.css        # Shared application styles and themes
 ├── tests/
-│   └── test_chaos.py    # Chaos Mode behavior tests
+│   ├── test_chaos.py    # Chaos Mode behavior tests
+│   ├── test_admin_dashboard.py # Admin dashboard and authentication tests
+│   └── test_admin_presence.py # Admin room presence tests
 ├── main.py              # FastAPI application and API routes
 ├── runner.py            # Shared code and result API
 ├── migrate.sql          # Database schema / migration SQL
@@ -128,7 +132,7 @@ Never commit your real `.env` file or share database passwords, admin passwords,
 
 ### 5. Prepare the database
 
-Create a Neon PostgreSQL database and apply the SQL in `migrate.sql`. For an existing Code Rooms database, back it up and rerun the idempotent migration to add the Chaos Mode columns, vote table, and admin credential table. Then create or reset the `kyo` admin password in Neon:
+Create a Neon PostgreSQL database and apply the SQL in `migrate.sql`. For an existing Code Rooms database, back it up and rerun the idempotent migration to add the Chaos Mode columns, vote table, admin credentials, and admin room-presence table. Then create or reset the `kyo` admin password in Neon:
 
 ```sql
 INSERT INTO admin_credentials (username, password_hash)

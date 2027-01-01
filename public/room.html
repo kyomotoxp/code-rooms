@@ -18,10 +18,10 @@
 <meta name="twitter:image" content="https://vsquads.vercel.app/welcome-guide.png">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Fira+Code&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" defer></script>
-<script src="app.js?v=26" defer></script>
+<script src="app.js?v=27" defer></script>
 <script src="runner.js?v=4" defer></script>
 </head>
 <body data-page="room">
@@ -67,9 +67,13 @@
 <p id="msg" role="status" aria-live="polite"></p>
 <div id="adminArrival" class="admin-arrival" role="status" aria-live="polite" hidden>
   <div class="admin-arrival-card">
-    <span class="admin-arrival-kicker">Privileged session detected</span>
-    <strong class="admin-arrival-title">ADMIN ACCESS</strong>
-    <span id="adminArrivalRoom" class="admin-arrival-room"></span>
+    <img id="adminArrivalCharacter" class="admin-arrival-character" data-src="admin-arrival.png" alt="" loading="lazy">
+    <div class="admin-arrival-copy">
+      <span class="admin-arrival-kicker">Code Rooms notice</span>
+      <strong id="adminArrivalTitle" class="admin-arrival-title">Admin has entered</strong>
+      <span id="adminArrivalRoom" class="admin-arrival-room"></span>
+    </div>
+    <button id="adminArrivalDismiss" class="quiet admin-arrival-dismiss" type="button" aria-label="Dismiss admin announcement">×</button>
   </div>
 </div>
 
@@ -120,6 +124,10 @@
   <section class="capacity-panel" aria-label="Room capacity">
     <div class="capacity-heading"><strong>Room members</strong><span id="capacityCount">0 of 4</span></div>
     <div id="capacityGrid" class="capacity-grid"></div>
+    <div id="roomAdminPresence" class="room-admin-presence" aria-label="Room administrators" hidden>
+      <span class="room-admin-presence-label">Admin in room</span>
+      <div id="roomAdminVisitors" class="room-admin-visitors"></div>
+    </div>
   </section>
   <div class="workspace-toolbar">
     <div class="workspace-caption"><span class="eyebrow">Workspace</span><span id="memberSummary">Waiting for coders</span></div>

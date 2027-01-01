@@ -258,7 +258,7 @@ li button{min-height:38px;padding:7px 12px}
 .pinned textarea{height:55vh}
 
 /* Room-only effects for authenticated admin sessions */
-body.admin-presence{--admin-border:color-mix(in srgb,var(--accent-text) 48%,var(--line));--admin-glow:0 0 18px color-mix(in srgb,var(--accent) 17%,transparent)}
+body{--admin-border:color-mix(in srgb,var(--accent-text) 48%,var(--line));--admin-glow:0 0 18px color-mix(in srgb,var(--accent) 17%,transparent)}
 .admin-badge{position:relative;display:inline-flex;flex:none;align-items:center;gap:7px;overflow:hidden;padding:5px 10px;border:1px solid var(--admin-border);border-radius:999px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));color:var(--accent-text);font:10px/1.2 "Minecraft Regular",monospace;letter-spacing:.08em;box-shadow:var(--admin-glow)}
 .admin-badge>*{position:relative;z-index:1}
 .admin-badge:after{position:absolute;top:-60%;bottom:-60%;left:-45%;width:32%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent-text) 70%,white),transparent);content:"";pointer-events:none;transform:translateX(-350%) skewX(-20deg)}
@@ -266,19 +266,28 @@ body.admin-presence{--admin-border:color-mix(in srgb,var(--accent-text) 48%,var(
 .admin-emblem{display:grid;grid-template:repeat(3,3px)/repeat(3,3px);gap:1px;flex:none;width:11px;height:11px;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--accent) 55%,transparent))}
 .admin-emblem i{width:3px;height:3px;background:transparent}
 .admin-emblem i:nth-child(1),.admin-emblem i:nth-child(3),.admin-emblem i:nth-child(4),.admin-emblem i:nth-child(5),.admin-emblem i:nth-child(6),.admin-emblem i:nth-child(8){background:var(--accent-text)}
-.admin-arrival{position:fixed;z-index:120;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--accent) 11%,transparent),rgba(0,0,0,.58));pointer-events:none;animation:admin-arrival-fade 2.1s ease both}
-.admin-arrival-card{position:relative;display:grid;justify-items:center;gap:10px;min-width:min(340px,calc(100vw - 40px));padding:25px 30px;border:1px solid var(--admin-border);border-radius:14px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:var(--admin-glow),0 14px 45px rgba(0,0,0,.18);text-align:center;animation:admin-card-enter .48s cubic-bezier(.2,.8,.2,1) both}
+.admin-arrival{position:fixed;z-index:120;top:84px;right:20px;width:min(470px,calc(100vw - 32px));pointer-events:none}
+.admin-arrival.is-entering{animation:admin-announcement-in .32s cubic-bezier(.2,.8,.2,1) both}
+.admin-arrival-card{display:grid;grid-template-columns:82px minmax(0,1fr) 32px;align-items:center;gap:13px;overflow:hidden;padding:10px 12px 10px 5px;border:1px solid var(--admin-border);border-radius:14px;background:color-mix(in srgb,var(--surface) 96%,transparent);box-shadow:var(--admin-glow),0 14px 40px rgba(0,0,0,.2);pointer-events:auto}
+.admin-arrival-character{align-self:end;width:82px;height:104px;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--accent) 22%,transparent))}
+.admin-arrival-copy{display:grid;min-width:0;gap:5px}
 .admin-arrival-kicker{color:var(--muted);font-size:.7rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
 .admin-arrival-title{color:var(--accent-text);font:clamp(1.35rem,6vw,2rem)/1.25 "Minecraft Regular",monospace;letter-spacing:.06em;text-shadow:0 0 7px color-mix(in srgb,var(--accent) 48%,transparent)}
 .admin-arrival-room{max-width:100%;overflow:hidden;color:var(--text);font-size:.86rem;text-overflow:ellipsis;white-space:nowrap}
+.admin-arrival-dismiss{align-self:start;min-width:30px;min-height:30px;padding:2px;border-radius:8px;font-size:1.15rem}
+.room-admin-presence{display:grid;gap:6px;min-width:max-content}
+.room-admin-presence-label{color:var(--muted);font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.room-admin-visitors{display:flex;flex-wrap:wrap;gap:6px}
+.room-admin-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--admin-border);border-radius:10px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:var(--admin-glow)}
+.room-admin-name{color:var(--accent-text);font: .82rem/1.2 "Minecraft Regular",monospace;text-shadow:0 0 7px color-mix(in srgb,var(--accent) 35%,transparent)}
+.room-admin-tag{color:var(--muted);font-size:.58rem;font-weight:850;letter-spacing:.08em}
 .admin-presence #roomName{font:clamp(1.05rem,1.8vw,1.5rem)/1.35 "Minecraft Regular",monospace;letter-spacing:.025em;text-shadow:0 0 8px color-mix(in srgb,var(--accent) 35%,transparent)}
 .admin-presence .admin-badge{display:inline-flex;align-items:center}
 .admin-presence #msg.show{width:max-content;max-width:min(720px,calc(100% - 24px));margin:8px auto 12px;padding:9px 15px;border:1px solid var(--admin-border);border-radius:11px;background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:var(--admin-glow);font-family:"Minecraft Regular",monospace;font-size:.78rem;animation:admin-message-enter .24s ease-out}
 .admin-presence .capacity-panel,.admin-presence .pane,.admin-presence .chaos-panel{border-color:var(--admin-border);box-shadow:var(--admin-glow)}
 .admin-presence .pane{animation:pane-in .28s ease both}
 .admin-presence .tools button:hover,.admin-presence .bar button:hover,.admin-presence #chaosDetails button:hover{transform:translateY(-2px);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent-text) 40%,transparent),0 0 18px color-mix(in srgb,var(--accent) 35%,transparent);filter:brightness(1.08)}
-@keyframes admin-arrival-fade{0%,75%{opacity:1}100%{opacity:0}}
-@keyframes admin-card-enter{0%{opacity:0;transform:translateY(9px) scale(.96);filter:blur(3px)}100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes admin-announcement-in{from{opacity:0;transform:translateY(-7px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes admin-badge-shimmer{to{transform:translateX(520%) skewX(-20deg)}}
 @keyframes admin-message-enter{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:900px){
@@ -288,6 +297,11 @@ body.admin-presence{--admin-border:color-mix(in srgb,var(--accent-text) 48%,var(
   #grid[data-layout=split]{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:700px){
+  .admin-arrival{top:72px;right:10px;width:calc(100vw - 20px)}
+  .admin-arrival-card{grid-template-columns:62px minmax(0,1fr) 28px;gap:9px;padding:8px 9px 8px 3px}
+  .admin-arrival-character{width:66px;height:86px}
+  .admin-arrival-title{font-size:clamp(1rem,5vw,1.4rem)}
+  .room-admin-presence{width:100%;min-width:0}
   .topbar{padding:10px 16px}.topbar-actions{gap:6px}.theme-label{display:none}.theme-toggle{min-width:132px}
   .theme-menu{position:fixed;top:var(--theme-menu-top,100px);right:auto;left:var(--theme-menu-left,12px);width:min(304px,calc(100vw - 24px));transform-origin:top right}
   main{padding-left:16px;padding-right:16px}.hero{padding:42px 0 28px}.hero h1{font-size:clamp(3rem,15vw,5rem)}
