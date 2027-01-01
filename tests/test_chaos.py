@@ -62,6 +62,9 @@ class Connection:
                 if theme in params[1]:
                     counts[theme] = counts.get(theme, 0) + 1
             return Result([{"theme": theme, "votes": count} for theme, count in counts.items()])
+        elif query.startswith("UPDATE rooms SET chaos_theme=%s, chaos_options=ARRAY[]"):
+            theme, room_id = params
+            self.room.update(chaos_theme=theme, chaos_options=[], chaos_next_at=None)
         elif query.startswith("UPDATE rooms SET chaos_theme="):
             theme, options, next_at, event_at, room_id = params
             self.room.update(
@@ -144,6 +147,38 @@ class ChaosTests(unittest.TestCase):
             self.assertEqual(error.exception.status_code, 403)
             main.chaos_action("room", main.ChaosAction(action="vote", theme="petal"), request)
             self.assertEqual(connection.votes["member-id"], "petal")
+
+    def test_room_member_can_choose_shared_theme_during_chaos(self):
+        for theme in ("aurora", "sunset", "mauve-glow", "luigi"):
+            with self.subTest(theme=theme):
+                room = room_state(
+                    chaos_enabled=True,
+                    chaos_options=["petal", "amethyst", "chaos"],
+                    chaos_next_at=datetime.now(timezone.utc) + timedelta(minutes=1),
+                )
+                member = {"id": "member-id", "role": "user"}
+                connection = Connection(room, member, {"member-id": "petal"})
+                request = type("Request", (), {"state": type("State", (), {"sid": "member"})()})()
+                with patch.object(main, "db", return_value=Database(connection)), \
+                        patch.object(main, "get_room", side_effect=lambda c, *_args, **_kwargs: c.room), \
+                        patch.object(main, "get_member", side_effect=lambda c, *_args: c.member):
+                    main.chaos_action("room", main.ChaosAction(action="theme", theme=theme), request)
+                self.assertEqual(room["chaos_theme"], theme)
+                self.assertEqual(room["chaos_options"], [])
+                self.assertIsNone(room["chaos_next_at"])
+                self.assertFalse(connection.votes)
+
+    def test_shared_theme_selection_requires_active_chaos(self):
+        room = room_state()
+        member = {"id": "member-id", "role": "user"}
+        connection = Connection(room, member)
+        request = type("Request", (), {"state": type("State", (), {"sid": "member"})()})()
+        with patch.object(main, "db", return_value=Database(connection)), \
+                patch.object(main, "get_room", side_effect=lambda c, *_args, **_kwargs: c.room), \
+                patch.object(main, "get_member", side_effect=lambda c, *_args: c.member):
+            with self.assertRaises(HTTPException) as error:
+                main.chaos_action("room", main.ChaosAction(action="theme", theme="aurora"), request)
+        self.assertEqual(error.exception.status_code, 409)
 
     def test_majority_vote_locks_winning_palette_and_resets_votes(self):
         room = room_state(

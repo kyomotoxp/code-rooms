@@ -113,7 +113,7 @@ class Action(BaseModel):
     slot: int = 0
 
 class ChaosAction(BaseModel):
-    action: Literal["start", "stop", "level", "vote"]
+    action: Literal["start", "stop", "level", "vote", "theme"]
     level: Literal["mild", "wild"] | None = None
     theme: str | None = Field(default=None, max_length=24)
 
@@ -126,6 +126,7 @@ class Life(BaseModel):
 CHAOS_THEMES = (
     "neon", "dusk", "forest", "petal", "sage", "linen", "crimson",
     "harvest", "rosewood", "coastal", "amethyst", "chaos",
+    "aurora", "sunset", "mauve-glow", "luigi",
 )
 
 def chaos_interval(level):
@@ -282,6 +283,15 @@ def chaos_action(code: str, body: ChaosAction, request: Request):
             raise HTTPException(403, "Join this room first.")
         if "chaos_enabled" not in room:
             raise HTTPException(503, "Apply the latest database migration to enable Chaos Mode.")
+        if body.action == "theme":
+            if not room["chaos_enabled"]:
+                raise HTTPException(409, "Chaos mode is not active.")
+            if body.theme not in CHAOS_THEMES:
+                raise HTTPException(409, "That palette is not available in Chaos Mode.")
+            c.execute("""UPDATE rooms SET chaos_theme=%s, chaos_options=ARRAY[]::text[],
+                chaos_next_at=NULL WHERE id=%s""", (body.theme, room["id"]))
+            c.execute("DELETE FROM chaos_votes WHERE room_id=%s", (room["id"],))
+            return {"ok": True}
         if body.action == "vote":
             if not room["chaos_enabled"]:
                 raise HTTPException(409, "Chaos mode is not active.")

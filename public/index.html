@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Rooms</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Fira+Code&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
-<script src="app.js?v=21" defer></script>
+<script src="app.js?v=22" defer></script>
 </head>
 <body data-page="lobby">
 <header class="topbar">
@@ -20,13 +20,15 @@
         <option value="petal">Petal Mist</option><option value="sage">Sage Bloom</option>
         <option value="linen">Lavender Linen</option><option value="crimson">Crimson Rose</option>
         <option value="harvest">Harvest Gold</option><option value="rosewood">Rosewood</option>
-        <option value="coastal">Coastal Sky</option>        <option value="amethyst">Amethyst Haze</option><option value="chaos">Chaos</option>
+        <option value="coastal">Coastal Sky</option><option value="amethyst">Amethyst Haze</option><option value="chaos">Chaos</option>
+        <option value="aurora" data-chaos-only hidden>Aurora</option><option value="sunset" data-chaos-only hidden>Sunset</option>
+        <option value="mauve-glow" data-chaos-only hidden>Mauve Glow</option><option value="luigi" data-chaos-only hidden>Luigi</option>
       </select>
       <button id="themeToggle" class="quiet theme-toggle" type="button" aria-labelledby="themeLabel themeCurrent" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu">
         <span id="themeCurrent">Neon</span><span class="theme-chevron" aria-hidden="true"></span>
       </button>
       <div id="themeMenu" class="theme-menu" role="menu" aria-label="Choose a theme" aria-hidden="true" hidden>
-        <div class="theme-menu-heading" role="presentation">Pick a palette <span>12 themes</span></div>
+        <div class="theme-menu-heading" role="presentation">Pick a palette <span id="themeCount">12 themes</span></div>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="true" data-theme-value="neon"><span class="theme-swatch swatch-neon"></span>Neon</button>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="dusk"><span class="theme-swatch swatch-dusk"></span>Dusk</button>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="forest"><span class="theme-swatch swatch-forest"></span>Forest</button>
@@ -39,6 +41,10 @@
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="coastal"><span class="theme-swatch swatch-coastal"></span>Coastal Sky</button>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="amethyst"><span class="theme-swatch swatch-amethyst"></span>Amethyst Haze</button>
         <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="chaos"><span class="theme-swatch swatch-chaos"></span>Chaos</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="aurora" data-chaos-only hidden><span class="theme-swatch swatch-aurora"></span>Aurora</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="sunset" data-chaos-only hidden><span class="theme-swatch swatch-sunset"></span>Sunset</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="mauve-glow" data-chaos-only hidden><span class="theme-swatch swatch-mauve-glow"></span>Mauve Glow</button>
+        <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-value="luigi" data-chaos-only hidden><span class="theme-swatch swatch-luigi"></span>Luigi</button>
       </div>
     </div>
     <button id="adminBtn" class="quiet" type="button">Admin</button>

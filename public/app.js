@@ -2,8 +2,8 @@ const $ = s => document.querySelector(s);
 const panes = new Map(), hiddenSlots = new Set();
 let code = '', admin = false, widget, timer, expires, last, activePaneId = null, workspaceLayout = 'grid', routeGeneration = 0;
 let loadingTimer, loadingStartedAt = 0, loadingTipIndex = -1;
-let chaosActive = false, lastChaosActivation = null, pendingChaosActivation = false, chaosOptionsSignature = '', lastChaosTheme = null;
-let chaosOverlayTimer, chaosRevealTimer, chaosRevealRollTimer, chaosFocusReturn = null;
+let chaosActive = false, lastChaosActivation = null, pendingChaosActivation = false, chaosOptionsSignature = '';
+let chaosOverlayTimer, chaosFocusReturn = null;
 const roomPage = document.body.dataset.page === 'room';
 const loadingMessages = [
   'A room can host up to four coders at once.',
@@ -136,24 +136,18 @@ function updateConnection(connected) {
   $('#connection').dataset.state = connected ? 'connected' : 'reconnecting';
 }
 function applyRoomTheme(chaos) {
-  const toggle = $('#themeToggle');
-  toggle.disabled = chaos.enabled;
-  if (chaos.enabled) {
-    if (!chaosActive && !$('#themeMenu').hidden) closeThemeMenu();
-    if (chaosActive && lastChaosTheme && chaos.theme !== lastChaosTheme) {
-      showChaosReveal(chaos.theme, chaos.locked);
-    }
-    lastChaosTheme = chaos.theme;
-    chaosActive = true;
+  const wasChaosActive = chaosActive;
+  chaosActive = Boolean(chaos.enabled);
+  syncChaosOnlyThemes();
+  if (chaosActive) {
     if (document.documentElement.dataset.theme !== chaos.theme) setTheme(chaos.theme);
-  } else if (chaosActive) {
-    chaosActive = false;
-    lastChaosTheme = null;
-    let preferred = 'neon';
-    try { preferred = localStorage.theme || preferred; } catch {}
-    setTheme(preferred);
   } else {
-    lastChaosTheme = null;
+    if (wasChaosActive) {
+      if (!$('#themeMenu').hidden) closeThemeMenu();
+      let preferred = 'neon';
+      try { preferred = localStorage.theme || preferred; } catch {}
+      setTheme(preferred);
+    }
   }
 }
 function updateChaosPanel(chaos) {
@@ -169,9 +163,9 @@ function updateChaosPanel(chaos) {
   $('#chaosStatus').textContent = !available
     ? 'Apply the latest database migration to enable Chaos Mode.'
     : locked
-    ? `${themeName} is locked in until Chaos Mode is stopped.`
+    ? `${themeName} is active. Use Theme to change it; the choice stays until Chaos Mode stops.`
     : active
-    ? `${chaos.level === 'wild' ? 'Wild' : 'Mild'} chaos is live for everyone.`
+    ? `${chaos.level === 'wild' ? 'Wild' : 'Mild'} chaos is live. Use Theme to change the shared palette.`
     : 'Chaos is off. Your saved theme is active.';
   const countdown = $('#chaosCountdown');
   countdown.hidden = !active || locked;
@@ -182,10 +176,10 @@ function updateChaosPanel(chaos) {
       : `Vote closes in ${seconds}s.`;
   }
   $('#chaosVoting').hidden = !available || !active;
-  $('#chaosVoteTitle').textContent = locked ? 'Winning palette locked' : 'Vote the next vibe';
+  $('#chaosVoteTitle').textContent = locked ? 'Current palette' : 'Vote the next vibe';
   $('#chaosVoteHint').textContent = locked
-    ? `${themeName} stays active until the room leader stops Chaos Mode.`
-    : 'Most votes win and lock in; ties break randomly. No votes means roulette continues.';
+    ? `${themeName} stays active until Chaos Mode stops, unless someone chooses another palette from Theme.`
+    : 'Vote for the next palette, or choose one from Theme to apply it for everyone until Chaos Mode stops.';
   const choices = $('#chaosChoices');
   const signature = active ? chaos.options.join('|') : '';
   if (signature !== chaosOptionsSignature) {
@@ -216,47 +210,6 @@ function updateChaosPanel(chaos) {
     vote.disabled = !active || locked;
     vote.querySelector('.chaos-vote-count').textContent = `${chaos.votes[vote.dataset.themeValue] || 0} votes`;
   }
-}
-function showChaosReveal(theme, locked) {
-  const reveal = $('#chaosReveal');
-  clearTimeout(chaosRevealTimer);
-  clearInterval(chaosRevealRollTimer);
-  reveal.hidden = false;
-  reveal.dataset.state = locked ? 'locked' : 'roulette';
-  $('#chaosRevealLabel').textContent = locked ? 'VOTE LOCKED' : 'THEME ROULETTE';
-  const finalName = themeNames.get(theme) || theme;
-  const revealName = $('#chaosRevealName');
-  const paletteNames = [...themeNames.values()];
-  let rolls = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 10;
-  $('#chaosRevealSwatch').className = `theme-swatch swatch-${theme}`;
-  reveal.classList.remove('chaos-reveal-show', 'chaos-reveal-rolling', 'chaos-reveal-landed');
-  void reveal.offsetWidth;
-  reveal.classList.add('chaos-reveal-show');
-  reveal.classList.toggle('chaos-reveal-rolling', rolls > 0);
-  const finish = () => {
-    revealName.textContent = finalName;
-    reveal.classList.remove('chaos-reveal-rolling');
-    reveal.classList.add('chaos-reveal-landed');
-    $('#chaosRevealAnnouncement').textContent = locked
-      ? `${finalName} won the vote and is locked in.`
-      : `Theme roulette landed on ${finalName}.`;
-    chaosRevealTimer = setTimeout(() => {
-      reveal.hidden = true;
-      reveal.classList.remove('chaos-reveal-show', 'chaos-reveal-landed');
-    }, 2400);
-  };
-  if (!rolls) {
-    finish();
-    return;
-  }
-  chaosRevealRollTimer = setInterval(() => {
-    if (rolls-- > 0) {
-      revealName.textContent = paletteNames[Math.floor(Math.random() * paletteNames.length)];
-      return;
-    }
-    clearInterval(chaosRevealRollTimer);
-    finish();
-  }, 90);
 }
 function showChaosActivation() {
   const overlay = $('#chaosActivation');
@@ -642,10 +595,16 @@ const themeNames = new Map([
   ['neon', 'Neon'], ['dusk', 'Dusk'], ['forest', 'Forest'], ['petal', 'Petal Mist'],
   ['sage', 'Sage Bloom'], ['linen', 'Lavender Linen'], ['crimson', 'Crimson Rose'],
   ['harvest', 'Harvest Gold'], ['rosewood', 'Rosewood'], ['coastal', 'Coastal Sky'],
-  ['amethyst', 'Amethyst Haze'], ['chaos', 'Chaos']
+  ['amethyst', 'Amethyst Haze'], ['chaos', 'Chaos'], ['aurora', 'Aurora'],
+  ['sunset', 'Sunset'], ['mauve-glow', 'Mauve Glow'], ['luigi', 'Luigi']
 ]);
+const chaosOnlyThemes = new Set(['aurora', 'sunset', 'mauve-glow', 'luigi']);
+function syncChaosOnlyThemes() {
+  document.querySelectorAll('[data-chaos-only]').forEach(option => { option.hidden = !chaosActive; });
+  $('#themeCount').textContent = `${themeNames.size - (chaosActive ? 0 : chaosOnlyThemes.size)} themes`;
+}
 const setTheme = t => {
-  const selected = themeNames.has(t) ? t : 'neon';
+  const selected = themeNames.has(t) && (chaosActive || !chaosOnlyThemes.has(t)) ? t : 'neon';
   document.documentElement.dataset.theme = selected;
   $('#theme').value = selected;
   $('#themeCurrent').textContent = themeNames.get(selected);
@@ -727,11 +686,22 @@ $('.theme-control').addEventListener('focusout', e => {
   if (e.relatedTarget && !$('.theme-control').contains(e.relatedTarget) && !$('#themeMenu').hidden) closeThemeMenu();
 });
 $('#theme').onchange = e => {
-  if (chaosActive) return;
+  if (chaosActive) {
+    const theme = e.target.value;
+    run(async () => {
+      await api(`/rooms/${code}/chaos`, { action: 'theme', theme });
+      setTheme(theme);
+      say(`${themeNames.get(theme)} is now active for everyone until Chaos Mode stops.`, 'success');
+      await refresh();
+    })();
+    return;
+  }
+  if (chaosOnlyThemes.has(e.target.value)) return;
   setTheme(e.target.value);
   try { localStorage.theme = e.target.value; } catch {}
 };
 try { setTheme(localStorage.theme || 'neon'); } catch { setTheme('neon'); }
+syncChaosOnlyThemes();
 window.onhashchange = e => { if (discard()) run(route)(); else history.replaceState(null, '', e.oldURL); };
 window.addEventListener('load', run(async () => {
   const c = await api('/config');
